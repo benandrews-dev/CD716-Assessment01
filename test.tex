@@ -1,0 +1,635 @@
+\documentclass{article}
+\usepackage{benstyle}
+
+\begin{document}
+
+\section{TESTING AND DEMO SECTION}
+
+Ben was here. 24
+
+\begin{center}
+\begin{tikzpicture}
+
+    \pic {entitysimple={empl}{Employee}{ \\
+        Username: & \textcolor{red}{(PK)} \\
+        Password: & varchar(255) \\        
+        Name: & varchar(255) \\
+        LastName: & varchar(255) \\ 
+    }};
+
+    \pic[right=7em of empl] {entitysimple={stud}{Student}{%
+        Username: & \textcolor{red}{(PK)} \\
+        Password: & varchar(255) \\        
+        Name: & varchar(255) \\
+        LastName: & varchar(255) \\ 
+    }};
+    \pic[below=12ex of stud] {entitysimple={thesis}{Thesis}{%
+            Title: & \textcolor{red}{(PK)} \\
+            Year: & numeric(4) \\        
+    }};
+    \draw[one to omany] (empl.east) -- node[above]{\footnotesize\texttt{teaches}} (stud.west);
+    \draw[one to one] (stud.south) -- node[left]{\footnotesize\texttt{writes}} (thesis.north);
+    \draw[one to many] (empl.south) |- node[left, yshift=44pt, xshift=-2pt] {\footnotesize\texttt{supervises}} (thesis.west);
+        
+
+\end{tikzpicture}
+\end{center}        
+
+\begin{lstlisting}[language=SQL]
+    SELECT * FROM tCustomer;        
+\end{lstlisting}
+
+
+\section{TASK ONE: Improved Database Design}
+
+\section{TASK TWO: Demonstrate that Database can meet Organisational Requirements}
+
+\subsection{R1: Customers and Their Orders}
+
+\begin{quotation}
+Find all customers and their orders, most recent first. [EXTEND] Find customers with no
+orders in current dataset.
+\end{quotation}
+
+Let's start by looking at the customers and the orders separately.
+
+We can get a list of customers using the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT * FROM tCustomer;    
+\end{lstlisting}
+
+We can get a list of orders using the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT * from tReceipt;    
+\end{lstlisting}
+
+In order to get a list of customers and their orders, we'll need to join the two tables together:
+\begin{lstlisting}[language=SQL]
+SELECT * 
+FROM tCust c 
+INNER JOIN tReceipt r 
+ON c.custID = r.customerID;
+\end{lstlisting}
+
+We're almost there! That gives us customers and their orders,
+but it does NOT give us the most recent orders first. 
+To do that, we can add an \texttt{ORDER BY} clause to the query:
+
+\begin{lstlisting}[language=SQL]
+SELECT *
+FROM tCust c
+INNER JOIN tReceipt r
+ON c.custID = r.customerID
+ORDER BY r.receiptDate DESC;
+\end{lstlisting}
+
+Finally... 
+We would like a list of customers who have no orders in the current dataset.
+If a customer has no orders, then their customer ID will not be in the \texttt{customerID}
+column of the \texttt{tReceipt} table. We can use a subquery to find those customers:
+
+\begin{lstlisting}[language=SQL]
+SELECT * 
+FROM tCust
+WHERE custID 
+NOT IN (
+    SELECT customerID 
+    FROM tReceipt
+);
+\end{lstlisting}
+
+\subsection{R2: Organic and Non-Organic Products}
+\begin{quotation}
+Find how many products are organic, and how many non-organic. [EXTEND] Find
+average product price for all organic products to 2 decimal places.
+\end{quotation}
+
+What is an organic product? 
+How do we know if a product is organic or not?
+The \texttt{tProduct} table has a column called \texttt{organic},
+but the description of the database provided with the assessment includes a comment
+indicating that organic products have "-org" appended to their product name.
+There are some pros and cons to these choices. 
+On one hand, appending the "-org" suffix to the product names makes it easy to distinguish between organic and non-organic products by name.
+On the other hand, this convention is not enforced by the database, so it is possible to have a product with "-org" appended to its name that is not actually organic, and vice versa.
+
+What is the current distribution of values in the \texttt{organic} column? We can find out with 
+the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT p.organic, COUNT(*)
+FROM tProduct p
+GROUP BY p.organic;
+\end{lstlisting}
+
+There are currently 45 products with the \texttt{organic} column set to \texttt{n} and 
+42 products with the \texttt{organic} column set to \texttt{y}.
+
+We can get a count of the products with product names that end with \texttt{-org} 
+using the following SQL query:
+
+\begin{lstlisting}[language=SQL]
+SELECT COUNT(*)
+FROM tProduct p
+WHERE p.pName
+LIKE '%-org';
+\end{lstlisting}
+
+This currently shows a count of 40 products. 
+From the \texttt{organic} column, I would have expected to see 42 products!
+
+There are two obvious possibilities for this discrepancy (and they are not guaranteed to be mutually exclusive):
+\begin{enumerate}
+    \item There are products that have the \texttt{organic} field set to \texttt{y} but do not have \texttt{-org} appended to their product name.
+    \item There are products that have \texttt{-org} appended to their product name but do not have their \texttt{organic} field set to \texttt{y}.
+\end{enumerate}
+
+Let's start by identifying products that have the \texttt{organic} field set to \texttt{y}, 
+but do not have \texttt{-org} appended to their product name. We can find those products 
+using the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT p.pName
+FROM tProduct p
+WHERE p.pName NOT LIKE '%-org'
+AND p.organic = 'y';
+\end{lstlisting}
+
+This query shows that there are two products that have the \texttt{organic} field set to \texttt{y},
+but do not have \texttt{-org} appended to their product name: the products with \texttt{pName} values 
+of \texttt{peppers-mixed} and \texttt{onions-brown}. 
+
+Now would be a good time to note that there is no guarantee that these products have
+unique values for their \texttt{pName} column!
+We can use the following query to get more information about these products:
+\begin{lstlisting}[language=SQL]
+SELECT * 
+FROM tProduct p
+WHERE p.pName 
+IN ('onions-brown', 'peppers-mixed');
+\end{lstlisting}
+
+Let's deal with the onions first...
+There are TWO products with the \texttt{pName} value of \texttt{onions-brown}.
+One of them has the \texttt{organic} field set to \texttt{y} and the other has it set to \texttt{n}.
+In order for the database to be consistent with its design notes, we should update the organic product's
+\texttt{pName} value to \texttt{onions-brown-org}. We can do that with the following SQL query:
+\begin{lstlisting}[language=SQL]
+UPDATE tProduct p
+SET p.pName = 'onions-brown-org'
+WHERE p.pName = 'onions-brown' 
+AND p.organic = 'y';
+\end{lstlisting}
+
+NOTE: It could be argued that we should be using the \texttt{productID} column to identify the product to update, but I am 
+using the combination of \texttt{pName} and \texttt{organic} to identify the product for the clarity of the demonstration. 
+This is NOT the best practice in general.
+
+Moving on to the peppers... Let's take another look at the database to see if there are any other 
+products with a \texttt{pName} beginning with \texttt{peppers-mixed}:
+\begin{lstlisting}[language=SQL]
+SELECT * 
+FROM tProduct p
+WHERE p.pName 
+LIKE 'peppers-mixed%';
+\end{lstlisting}
+
+There are two products with \texttt{pName} values beginning with \texttt{peppers-mixed}.
+Both of them have the \texttt{organic} column set to \texttt{y}, but only one of them 
+has \texttt{-org} appended to its product name.
+I think it would be reasonable to update the \texttt{organic} field of the product with 
+the \texttt{pName} value of \texttt{peppers-mixed} so that it is consistent with the \texttt{pName}.
+We can do that with the following SQL query:
+\begin{lstlisting}[language=SQL]
+UPDATE tProduct p
+SET p.organic = 'n'
+WHERE p.pName = 'peppers-mixed';
+\end{lstlisting}
+
+Let's make sure everything is consistent before we move on.
+We can check on our brown onions and mixed peppers with the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT * 
+FROM tProduct p
+WHERE p.pName 
+IN (
+    'onions-brown', 'onions-brown-org',
+    'peppers-mixed', 'peppers-mixed-org'
+);
+\end{lstlisting}
+That looks good to me! Organic and non-organic products are now consistent with the design notes.
+
+Running our original queries to count the number of products with the \texttt{organic} column set to \texttt{y} 
+and the number of products with \texttt{-org} appended to their product name, 
+we now see that there are 41 products in each case.
+
+\subsection{R3: Amending the Database}
+
+\begin{quotation}
+Amend the database structure so that all records are uniquely identified.
+[EXTEND] Enforce referential integrity between linked tables.
+\end{quotation}
+
+Let's start by adding primary keys to the tables.
+\begin{lstlisting}[language=SQL]
+ALTER TABLE `tCust` ADD PRIMARY KEY(`custID`);
+ALTER TABLE `tProduct` ADD PRIMARY KEY(`productID`);
+ALTER TABLE `tReceipt` ADD PRIMARY KEY(`receiptID`);
+ALTER TABLE `tRecLine` ADD PRIMARY KEY(`receiptID`, `productID`);
+\end{lstlisting}
+
+TODO: More work to be done here.
+
+\subsection{R4: On Products and their Popularity}
+
+\begin{quotation}
+Identify the most-commonly sold products, showing total number sold,
+and sales value for each product. [EXTEND] Identify customers who have
+bought any of 10 most popular products (show each customer only once).    
+\end{quotation}
+
+Product IDs and total quantities sold can be found with the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT 
+    rl.productID
+    , SUM(rl.qty)
+FROM tRecLine rl 
+GROUP BY rl.productID
+ORDER BY SUM(rl.qty) DESC;
+\end{lstlisting}
+
+That's a good start. From there, we can add the sales values and join the \texttt{tProduct} table to get the product names:
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+    p.pName AS 'product name'
+    , SUM(rl.lineTotal) AS 'sales value'
+FROM tRecLine rl 
+INNER JOIN tProduct p
+ON p.productID = rl.productID
+GROUP BY rl.productID
+ORDER BY SUM(rl.qty) DESC;
+\end{lstlisting}
+
+This satisfies the first part of the requirement. 
+For the second part... 
+Let's start by getting the product IDs and product names of the 10 most popular products:
+\begin{lstlisting}[language=SQL]
+SELECT 
+    rl.productID
+    , p.pName
+    , sum(rl.qty) as 'total_quantity'
+FROM tRecLine rl
+	INNER JOIN tProduct p 
+    ON p.productID = rl.productID
+GROUP BY rl.productID
+ORDER BY SUM(rl.qty) DESC
+LIMIT 10;
+\end{lstlisting}
+
+The "path" from the top ten most commonly sold products to the customers
+who bought them is a bit convoluted. 
+\footnote{I definitely had to do some research for this section. 
+See \ref{sec:ref-sql-joins} for more information.}
+We need to find receipt lines for each of the "top ten" products (by \texttt{productID}).
+We need to find the receipts that include each of those receipt lines.
+Finally, we need to find the customers implicated in those receipts.
+We can do that with the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT DISTINCT r.customerID
+FROM tReceipt r
+INNER JOIN tRecLine rl 
+INNER JOIN (
+SELECT 
+    rl.productID
+    , sum(rl.qty) as 'total_quantity'
+FROM tRecLine rl
+GROUP BY rl.productID
+ORDER BY SUM(rl.qty) DESC
+LIMIT 10
+) TT 
+ON TT.productID = rl.productID
+ON r.receiptID = rl.receiptID;
+\end{lstlisting}
+
+\subsection{R5: A View to a Spend}
+
+\begin{quotation}
+Create a view called vSpends to show value of total purchases by each customer
+(shown all customer information). [EXTEND] Amend the database and update the tables to
+create customer groupings for all customers (quartile: Q1, Q2, Q3, Q4 based on total
+spending). All new customers to be Q1 (no spend so far).
+\end{quotation}
+
+Looking back on it... There are some tricksy bits in this section!
+I'm going to be noting some of my backtracking steps as I go along.
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+    SUM(r.recTotal) AS total_spend
+    , c.custID
+FROM tCust c
+INNER JOIN tReceipt r 
+ON c.custID = r.customerID
+GROUP BY r.customerID
+ORDER BY total_spend DESC
+;
+\end{lstlisting}
+
+This felt like a good start, but it sent me down a path that did not end well. 
+The problem here is the \texttt{INNER JOIN}.
+If a customer has not made any purchases, then they will not have any receipts in the \texttt{tReceipt} table, 
+and they will not be included in the results of this query. 
+We need to use a \texttt{LEFT JOIN} instead of an \texttt{INNER JOIN} so that we can include customers who have not made any purchases.
+\footnote{See \ref{sec:ref-sql-left-join} for more information.}
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+    SUM(r.recTotal) AS total_spend
+    , c.*
+FROM tCust c
+LEFT JOIN tReceipt r 
+ON c.custID = r.customerID
+GROUP BY r.customerID
+;
+\end{lstlisting}
+
+This leaves some customers with a \texttt{NULL} value for their \texttt{total\_spend}.
+We can use the \texttt{COALESCE()} function to replace those \texttt{NULL} values with a zeroes. 
+\footnote{See \ref{sec:ref-sql-coalesce} for more information.}
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+    COALESCE(SUM(r.recTotal),0) AS total_spend
+    , c.*
+FROM tCust c
+LEFT JOIN tReceipt r 
+ON c.custID = r.customerID
+GROUP BY c.custID;
+\end{lstlisting}
+
+Wrapping that \texttt{SELECT} statement in a \texttt{CREATE VIEW} statement gives us the view we need:
+
+\begin{lstlisting}[language=SQL]
+CREATE VIEW vSpend AS
+SELECT 
+    COALESCE(SUM(r.recTotal),0) AS total_spend
+    , c.*
+FROM tCust c
+LEFT JOIN tReceipt r 
+ON c.custID = r.customerID
+GROUP BY c.custID;
+\end{lstlisting}
+
+Running \texttt{SELECT COUNT(*) FROM vSpend} shows that there are 100 customers in the view, 
+which is consistent with the number of customers in the \texttt{tCust} table.
+
+Now that we have the spending information in an easily-accessible view, we can create a 
+ranking of the customers based on their total spending. 
+From the ranking, we'll calculate the fractional rank of each customer. 
+We'll use the fractional rank to assign a quartile to each customer.
+
+I think we're going to want to use the \texttt{ROW\_NUMBER()} function for the ranking.
+\footnote{See \ref{sec:ref-sql-rank} for more information.} 
+(NOTE (TODO?): There is probably some work/consideration to be done around tie-breaking.
+For now, I'm satisfied with using \texttt{ROW\_NUMBER()}.)
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+    custID
+    , ROW_NUMBER() OVER (ORDER BY total_spend DESC) AS rank
+FROM vSpend s
+;
+\end{lstlisting}
+
+Creating a view for the rankings\dots
+
+\begin{lstlisting}[language=SQL]
+CREATE VIEW vRank AS
+SELECT 
+    custID
+    , ROW_NUMBER() OVER (ORDER BY total_spend DESC) AS rank
+FROM vSpend s
+;
+\end{lstlisting}
+
+I needed to do a little bit of debugging to get the next step to work properly...
+
+\begin{lstlisting}[language=SQL]
+SELECT
+    custID
+    , rank
+    , rank / (SELECT COUNT(*) FROM tCust) as fracRank
+FROM vRank
+ORDER BY rank ASC
+;
+\end{lstlisting}
+
+Running the above query, I can see that the LOWER values of the \texttt{fracRank} column are associated with the biggest spenders.
+I think it would be more intuitive if the bigger spenders had the HIGHER values of the \texttt{fracRank} column. 
+We can fix that by changing the \texttt{fracRank} calculation to be 
+\texttt{1 - (rank / (SELECT COUNT(*) FROM tCust))} instead of \texttt{rank / (SELECT COUNT(*) FROM tCust)}.
+
+\begin{lstlisting}[language=SQL]
+SELECT
+    custID
+    , rank
+    , 1 - (rank / (SELECT COUNT(*) FROM tCust)) as fracRank
+FROM vRank
+ORDER BY rank ASC
+;
+\end{lstlisting}
+
+Creating a view for the fractional rankings\dots
+
+\begin{lstlisting}[language=SQL]
+CREATE VIEW vFracRank AS
+SELECT
+    custID
+    , rank
+    , 1 - (rank / (SELECT COUNT(*) FROM tCust)) as fracRank
+FROM vRank
+;
+\end{lstlisting}
+
+Creating a view for the quartile rankings\dots
+
+\begin{lstlisting}[language=SQL]
+CREATE VIEW vQRank AS
+SELECT 
+    fr.*
+    , CASE
+    	WHEN fr.fracRank > 0.75 THEN 'Q4'
+        WHEN fr.fracRank > 0.5 THEN 'Q3'
+        WHEN fr.fracRank > 0.25 THEN 'Q2'
+        ELSE 'Q1'
+        END AS quartile
+FROM vFracRank fr;
+\end{lstlisting}
+
+And all of that brings us to the final step of creating a view that shows all customer information along with their quartile ranking:
+
+\begin{lstlisting}[language=SQL]
+CREATE VIEW vCustWithQuartile AS 
+SELECT
+    c.*
+    , qr.quartile
+FROM tCust c 
+INNER JOIN vQRank qr
+ON c.custID = qr.custID;
+\end{lstlisting}
+
+\subsection{R6: Amendments and Queries to Benefit the Organization}
+
+\begin{quotation}
+Amend and query the database and explain how your changes and functionality will
+benefit the organisation.
+
+\end{quotation}
+
+\subsection{R7: Stored Procedures}
+
+\begin{quotation}
+Create a stored procedure called prPurchaseHistory. For a given customer identifier,
+show to the total number and value of each product purchased during the last year. Run this
+for Jane Wholefood. [EXTEND] Create a stored procedure of your choice and explain how it
+will be useful for the organisation.
+\end{quotation}
+
+\subsection{R8: Triggers}
+
+\begin{quotation}
+R8: Create a trigger called trRecLineTotal to automatically populate the lineTotal column in
+the tRecLine table (including batch inserts of multiple records). [EXTEND] Create a trigger of
+your choice and explain how it will be useful for the organisation.
+\end{quotation}
+
+\subsection{R9: Front-End Application}
+
+\begin{quotation}
+R9: Create a simple front-end application that can be used to access your database.
+[EXTEND] Enable updates as well as reads via the app.
+\end{quotation}
+
+\section{TASK THREE: Explain Legal and Ethical Considerations}
+
+\section{Acknowledgements, References, Errata}
+
+\subsection{\LaTeX}
+\subsubsection{ERD Voodoo}
+
+I found the following StackExchange post very helpful in getting me to the solution I wanted for my ERD:
+
+Source: \url{https://tex.stackexchange.com/a/367337}
+
+\begin{verbatim}
+Posted by CarLaTeX, modified by community. See post 'Timeline' for change history
+Retrieved 2026-12-05, License - CC BY-SA 3.0    
+\end{verbatim}
+
+I have not made any modifications to the code.
+
+\subsubsection{SQL Code Listings}
+
+I wanted to have some nice formatting for my SQL code listings, 
+and I found a very helpful post on Overleaf.
+
+\url{https://www.overleaf.com/learn/latex/Code_listing}
+
+This led me down a rabbit hole to CTAN documentation for the \texttt{listings} package, which I found very helpful.
+
+\url{https://www.ctan.org/pkg/listings}
+
+At times, I found the documentation distracting in its level of detail. 
+A particularly amusing code snippet provided without comment:
+
+\begin{center}
+    \def\sample{\begin{lstlisting}^^J WOMEN\ \ are
+                                  ^^J \ \ \ \ \ \ \ MEN
+                                  ^^J WOMEN are
+                                  ^^J better MEN \end{lstlisting}}
+    \newdimen\lstdocwidth
+    \lstdocwidth=80pt
+    \lstset{style={},language={}}
+    \hbox{\begin{minipage}[t]{\lstdocwidth}
+        \centering%
+        \texttt{columns=}\\
+        \phantom{(at ?)}\\
+        {\lstset{basicstyle=\ttfamily, basewidth=0.51em}
+        \sample}
+    \end{minipage}
+    \quad
+    \begin{minipage}[t]{\lstdocwidth}
+        \centering%
+        \texttt{fixed}\\
+        (at {\makeatletter\lst@widthfixed})\\
+        {\lstset{columns=fixed}
+        \sample}
+    \end{minipage}
+    \quad
+    \begin{minipage}[t]{\lstdocwidth}
+        \centering%
+        \texttt{flexible}\\
+        (at {\makeatletter\lst@widthflexible})\\
+        {\lstset{columns=flexible}
+        \sample}
+    \end{minipage}
+    \quad
+    \begin{minipage}[t]{\lstdocwidth}
+        \centering%
+        \texttt{fullflexible}\\
+        (at {\makeatletter\lst@widthflexible})\\
+        {\lstset{columns=fullflexible}
+        \sample}
+    \end{minipage}}
+\end{center}
+
+\subsection{SQL}
+\subsubsection{R4: Table Joins} \label{sec:ref-sql-joins}
+
+I have to admit that this one did my brain in a bit.
+I knew what I wanted, but it was a bit of a struggle to wrap my head around it.
+The following StackOverflow post was very helpful in getting me to the solution I wanted:
+
+\url{https://stackoverflow.com/questions/12077145/inner-joining-to-a-select-statement-where-the-inner-select-statements-where-clause-is-not-working}
+
+More than anything else, it was the syntax around creating an alias for the \texttt{SELECT} statement 
+in the \texttt{INNER JOIN} that did the trick for me.
+
+\subsubsection{R5: Left Join} \label{sec:ref-sql-left-join}
+
+\url{https://www.geeksforgeeks.org/sql/sql-outer-join/}
+
+\subsubsection{R5: Coalesce} \label{sec:ref-sql-coalesce}
+
+\url{https://www.w3schools.com/sql/sql_isnull.asp}
+
+\subsubsection{R5: Rank} \label{sec:ref-sql-rank}
+
+\url{https://www.datacamp.com/tutorial/sql-rank}
+
+\section{Assessment Description}
+
+TASK ONE: improved database design - final Entity Relationship Diagram (ERD)
+and Data Dictionary (starter ERD and data dictionary supplied Appendix 2).
+
+TASK TWO: demonstrate that database can meet organisational requirements
+(Appendix 1).
+
+TASK THREE: explain the legal and ethical considerations for holding and
+processing customer data, with recommendations and practical reference to the
+Case Study. 
+
+\subsection{Appendices}
+
+Appendix 1: Database Requirements
+
+The database design and data supplied should be extended to implement and fully test these
+requirements. All of this functionality should be completed using SQL.
+Some of these requirements, particularly the later ones, are ambiguous. You may make and explain
+your reasonable assumptions based on the information supplied. You may add data for testing and
+development purposes.
+
+You should consider which data to include, and how to order, present and label the results. Use
+screenshots to evidence running and testing of queries. Ensure that SQL is legible.
+Partial attempts, with an explanation and evidence of what does and doesn't work, will be given credit.
+Show your thinking, and the development and testing of the functionality.
+\end{document}
