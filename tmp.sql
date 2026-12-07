@@ -1,14 +1,46 @@
+DELIMITER //
 
-SELECT DISTINCT r.customerID
-FROM tReceipt r
-INNER JOIN tRecLine rl 
-INNER JOIN (
-SELECT rl.productID
-	, sum(rl.qty) as 'total_quantity'
-FROM tRecLine rl
-GROUP BY rl.productID
-ORDER BY SUM(rl.qty) DESC
-LIMIT 10
-) TT
-ON TT.productID = rl.productID
-ON r.receiptID = rl.receiptID;
+CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
+BEGIN
+    SELECT 
+        rl.productID
+        , SUM(rl.qty) as quantity
+        , SUM(rl.lineTotal) as total
+    FROM tRecLine rl 
+    INNER JOIN tReceipt r 
+    ON rl.receiptID = r.receiptID
+    WHERE r.customerID = p_custID
+    GROUP BY rl.productID
+	ORDER BY rl.productID ASC;
+END//
+
+
+
+
+DELIMITER //
+
+CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
+BEGIN
+    SELECT 
+        rl.productID
+        , SUM(rl.qty) as quantity
+        , SUM(rl.lineTotal) as total
+    FROM tRecLine rl 
+    INNER JOIN tReceipt r 
+    ON rl.receiptID = r.receiptID
+    WHERE r.customerID = p_custID
+    AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) <= 1
+    GROUP BY rl.productID
+	ORDER BY rl.productID ASC;
+END//
+
+SELECT 
+	c.custID
+    , r.receiptDate
+    , r.recTotal
+FROM
+	tCust c 
+INNER JOIN tReceipt r
+ON c.custID = r.customerID
+ORDER BY c.custID ASC
+;

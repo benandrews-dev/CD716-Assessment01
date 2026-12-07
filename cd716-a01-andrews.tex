@@ -286,13 +286,13 @@ SELECT DISTINCT r.customerID
 FROM tReceipt r
 INNER JOIN tRecLine rl 
 INNER JOIN (
-SELECT 
-    rl.productID
-    , sum(rl.qty) as 'total_quantity'
-FROM tRecLine rl
-GROUP BY rl.productID
-ORDER BY SUM(rl.qty) DESC
-LIMIT 10
+    SELECT 
+        rl.productID
+        , sum(rl.qty) as 'total_quantity'
+    FROM tRecLine rl
+    GROUP BY rl.productID
+    ORDER BY SUM(rl.qty) DESC
+    LIMIT 10
 ) TT 
 ON TT.productID = rl.productID
 ON r.receiptID = rl.receiptID;
@@ -445,7 +445,7 @@ CREATE VIEW vQRank AS
 SELECT 
     fr.*
     , CASE
-    	WHEN fr.fracRank > 0.75 THEN 'Q4'
+        WHEN fr.fracRank > 0.75 THEN 'Q4'
         WHEN fr.fracRank > 0.5 THEN 'Q3'
         WHEN fr.fracRank > 0.25 THEN 'Q2'
         ELSE 'Q1'
@@ -482,6 +482,135 @@ for Jane Wholefood. [EXTEND] Create a stored procedure of your choice and explai
 will be useful for the organisation.
 \end{quotation}
 
+Let's start by creating a \texttt{SELECT} statement that should give us the information we need\dots
+\begin{lstlisting}[language=SQL]
+SELECT
+	c.custID
+    , rl.productID
+    , SUM(rl.qty) AS product_quantity
+    , SUM(rl.lineTotal) AS product_total
+FROM tReceipt r
+INNER JOIN tCust c
+ON r.customerID = c.custID
+INNER JOIN tRecLine rl 
+ON r.receiptID = rl.receiptID
+WHERE c.custID = 1
+GROUP BY rl.productID
+ORDER BY rl.productID ASC
+;
+\end{lstlisting}
+
+There's a lot going on in that query, so let's do some spot checks to make sure that it is doing what we expect it to do.
+Looking at the example output, let's pull three rows and check that they make sense.
+
+\begin{center}
+\begin{tabular}{|r|r|r|r|}
+\hline
+\textbf{Customer ID} & \textbf{Product ID} & \textbf{Quantity} & \textbf{Total Cost} \\
+\hline
+1 & 753 & 8 & 12 \\
+24 & 719 & 8 & 17.60 \\
+36 & 733 & 3 & 9 \\
+\hline
+\end{tabular}
+\end{center}
+
+We can check each of these rows with the following (relatively simple) 
+SQL query with some slight modifications:
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+	r.customerID
+    , rl.qty
+    , rl.lineTotal
+FROM tRecLine rl 
+INNER JOIN tReceipt r 
+ON rl.receiptID = r.receiptID
+WHERE rl.productID = <PRODUCT_ID>
+AND r.customerID = <CUSTOMER_ID>
+;
+\end{lstlisting}
+
+Everything checks out, and it seems like the method we used for the checking might
+be a better way to get the information we need for the stored procedure. 
+Moving some things around a bit, we can create the stored procedure as follows\footnote{See \ref{sec:ref-sql-stored-procedures} for more information.}:
+
+\begin{lstlisting}[language=SQL]
+DELIMITER //
+CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
+BEGIN
+    SELECT 
+        rl.productID
+        , SUM(rl.qty) as quantity
+        , SUM(rl.lineTotal) as total
+    FROM tRecLine rl 
+    INNER JOIN tReceipt r 
+    ON rl.receiptID = r.receiptID
+    WHERE r.customerID = p_custID
+    GROUP BY rl.productID
+	ORDER BY rl.productID ASC;
+END//
+\end{lstlisting}
+
+But wait!!! This doesn't check the date of the receipts to make sure that they are within the last year!
+We need to add a condition to filter the receipts based on their date. 
+I worked out the following SQL query to get the receipts within the last year:
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+	r.receiptDate AS rcptDate 
+    , TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE) AS 'rAge'
+FROM tReceipt r
+WHERE TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE) <= 1
+ORDER BY rcptDate ASC;
+\end{lstlisting}
+
+Combining that with the previous query, we can create the final version of the stored procedure:
+
+\begin{lstlisting}[language=SQL]
+DELIMITER //
+
+CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
+BEGIN
+    SELECT 
+        rl.productID
+        , SUM(rl.qty) as quantity
+        , SUM(rl.lineTotal) as total
+    FROM tRecLine rl 
+    INNER JOIN tReceipt r 
+    ON rl.receiptID = r.receiptID
+    WHERE r.customerID = p_custID
+    AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) <= 1
+    GROUP BY rl.productID
+	ORDER BY rl.productID ASC;
+END//
+\end{lstlisting}
+
+TODO?: Should I add some checking here?
+
+TODO?: This stored procedure takes the customer ID as an input parameter.
+Is that sufficient?
+
+Let's run the stored procedure for Jane Wholefood! Jane's customer ID is 1.
+Running the stored procedure with an input parameter of 1 gives us no output
+because Jane has not made any purchases in the last year.
+Let's look at the dates of Jane's receipts to see if that is the case:
+\begin{lstlisting}[language=SQL]
+select 
+	c.custID 
+    , r.receiptDate
+from tCust c
+INNER JOIN tReceipt r 
+on r.customerID = c.custID
+WHERE c.custID = 1
+ORDER BY r.receiptDate DESC
+;
+\end{lstlisting}
+
+Running this query shows that Jane's most recent receipt is dated "2024-12-05", which is more than a year ago.        
+
+TODO!: Create a stored procedure of your choice and explain how it will be useful for the organisation.
+
 \subsection{R8: Triggers}
 
 \begin{quotation}
@@ -489,6 +618,51 @@ R8: Create a trigger called trRecLineTotal to automatically populate the lineTot
 the tRecLine table (including batch inserts of multiple records). [EXTEND] Create a trigger of
 your choice and explain how it will be useful for the organisation.
 \end{quotation}
+
+First things first... There's no good reason for the \texttt{lineTotal} column to not have a value.
+Let's alter the \texttt{tRecLine} table to prevent users from inserting records without a value for the \texttt{lineTotal} column:
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tRecLine
+MODIFY lineTotal DECIMAL(10,2) NOT NULL;
+\end{lstlisting}
+
+Let's try inserting a bogus record into the \texttt{tRecLine} table to see what happens:
+\begin{lstlisting}[language=SQL]
+INSERT INTO tRecLine (receiptID, productID, qty)
+VALUES (1, 708, 4);
+\end{lstlisting}
+
+NOTE: We don't have referential integrity set up yet, 
+so this insert should not notice/complain about the fact that there is no receipt with a \texttt{receiptID} of 1.
+Sure enough, the insert fails with the following error message:
+\begin{verbatim}
+MySQL said: Documentation
+
+#1364 - Field 'lineTotal' doesn't have a default value
+\end{verbatim}
+
+Skipping right along... Let's add a trigger to automatically populate the \texttt{lineTotal} column when a new record is inserted into the \texttt{tRecLine} table:
+\begin{lstlisting}[language=SQL]
+DELIMITER $$
+CREATE TRIGGER trRecLineTotal
+    BEFORE INSERT ON tRecLine
+    FOR EACH ROW
+BEGIN
+    SET NEW.lineTotal = NEW.qty * (SELECT price FROM tProduct WHERE productID = NEW.productID);
+END$$
+DELIMITER ;
+\end{lstlisting}
+
+Running the same insert statement as before, we can see that the trigger has done its job and populated the \texttt{lineTotal} column for us.
+The SQL query to check the inserted record is as follows:
+\begin{lstlisting}[language=SQL]
+SELECT * FROM tRecLine rl WHERE rl.receiptID = 1;
+\end{lstlisting}
+
+TODO!: Create a trigger of your choice and explain how it will be useful for the organisation.
+I think the right thing to do here is to create a trigger that populates the \texttt{recTotal}
+based on the sum of the \texttt{lineTotal} values for all of the receipt lines associated with that receipt.
+
 
 \subsection{R9: Front-End Application}
 
@@ -593,6 +767,12 @@ in the \texttt{INNER JOIN} that did the trick for me.
 \subsubsection{R5: Rank} \label{sec:ref-sql-rank}
 
 \url{https://www.datacamp.com/tutorial/sql-rank}
+
+\subsubsection{R7: Stored Procedures} \label{sec:ref-sql-stored-procedures}
+The syntax for creating stored procedures varies from database to database.
+I found the following W3Schools page to be very helpful for the MySQL-specific syntax I needed for this assessment:
+
+\url{https://www.w3schools.com/mysql/mysql_stored_procedures.asp}
 
 \section{Assessment Description}
 
