@@ -42,7 +42,7 @@ Ben was here. 24
 
 \section{TASK ONE: Improved Database Design}
 
-\section{TASK TWO: Demonstrate that Database can meet Organisational Requirements}
+\section{TASK TWO: Demonstrate That Database Can Meet Organisational Requirements}
 
 \subsection{R1: Customers and Their Orders}
 
@@ -50,18 +50,6 @@ Ben was here. 24
 Find all customers and their orders, most recent first. [EXTEND] Find customers with no
 orders in current dataset.
 \end{quotation}
-
-Let's start by looking at the customers and the orders separately.
-
-We can get a list of customers using the following SQL query:
-\begin{lstlisting}[language=SQL]
-SELECT * FROM tCustomer;    
-\end{lstlisting}
-
-We can get a list of orders using the following SQL query:
-\begin{lstlisting}[language=SQL]
-SELECT * from tReceipt;    
-\end{lstlisting}
 
 In order to get a list of customers and their orders, we'll need to join the two tables together:
 \begin{lstlisting}[language=SQL]
@@ -71,8 +59,8 @@ INNER JOIN tReceipt r
 ON c.custID = r.customerID;
 \end{lstlisting}
 
-We're almost there! That gives us customers and their orders,
-but it does NOT give us the most recent orders first. 
+That gives us customers and their orders,
+but it does not give us the most recent orders first. 
 To do that, we can add an \texttt{ORDER BY} clause to the query:
 
 \begin{lstlisting}[language=SQL]
