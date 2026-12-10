@@ -42,6 +42,28 @@ Ben was here. 24
 
 \section{TASK ONE: Improved Database Design}
 
+Primary keys that aren't foreign keys should be set to auto-increment.
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tCust MODIFY custID INT AUTO_INCREMENT;
+ALTER TABLE tProduct MODIFY productID INT AUTO_INCREMENT;
+ALTER TABLE tReceipt MODIFY receiptID INT AUTO_INCREMENT;
+\end{lstlisting}
+
+The \texttt{recTotal} column of the \texttt{tReceipt} table should be a "computed" column based on the associated
+receipt lines. 
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tReceipt MODIFY recTotal DECIMAL(10,2) NOT NULL DEFAULT 0;
+\end{lstlisting}
+
+If we ever have any products with \texttt{NULL} prices, it might cause problems downstream.
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tProduct MODIFY price DECIMAL(10,2) NOT NULL;
+\end{lstlisting}
+
+\subsection{Database Imporovements}
+TODO!: Would it be sufficient to add a \texttt{tDepartment} table?
+
+
 \section{TASK TWO: Demonstrate That Database Can Meet Organisational Requirements}
 
 \subsection{R1: Customers and Their Orders}
@@ -209,6 +231,12 @@ Running our original queries to count the number of products with the \texttt{or
 and the number of products with \texttt{-org} appended to their product name, 
 we now see that there are 41 products in each case.
 
+TODO: Average product price for all organic products to 2 decimal places.
+
+\begin{lstlisting}[language=SQL]
+SELECT ROUND(AVG(p.price),2) FROM tProduct p WHERE p.organic='y';
+\end{lstlisting}
+
 \subsection{R3: Amending the Database}
 
 \begin{quotation}
@@ -225,6 +253,21 @@ ALTER TABLE `tRecLine` ADD PRIMARY KEY(`receiptID`, `productID`);
 \end{lstlisting}
 
 TODO: More work to be done here.
+
+\subsection{Foreign Keys}
+
+The \texttt{customerID} column of the \texttt{tReceipt} table should be a foreign key 
+that references the \texttt{custID} column of the \texttt{tCust} table.
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tReceipt ADD CONSTRAINT fk_tReceipt_custID FOREIGN KEY (customerID) REFERENCES tCust(custID);
+\end{lstlisting}
+NOTE: This is going to come up again when we talk about how to deal with removing customers from the database.
+
+Receipt lines should be associated with receipts and products that are already in the database.
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_receiptID FOREIGN KEY (receiptID) REFERENCES tReceipt(receiptID);
+ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_productID FOREIGN KEY (productID) REFERENCES tProduct(productID);
+\end{lstlisting}
 
 \subsection{R4: On Products and their Popularity}
 
@@ -470,7 +513,6 @@ ON c.custID = qr.custID;
 \begin{quotation}
 Amend and query the database and explain how your changes and functionality will
 benefit the organisation.
-
 \end{quotation}
 
 \subsection{R7: Stored Procedures}
@@ -527,8 +569,7 @@ FROM tRecLine rl
 INNER JOIN tReceipt r 
 ON rl.receiptID = r.receiptID
 WHERE rl.productID = <PRODUCT_ID>
-AND r.customerID = <CUSTOMER_ID>
-;
+AND r.customerID = <CUSTOMER_ID>;
 \end{lstlisting}
 
 Everything checks out, and it seems like the method we used for the checking might
@@ -550,6 +591,7 @@ BEGIN
     GROUP BY rl.productID
 	ORDER BY rl.productID ASC;
 END//
+DELIMITER ;
 \end{lstlisting}
 
 But wait!!! This doesn't check the date of the receipts to make sure that they are within the last year!
@@ -611,6 +653,7 @@ Running this query shows that Jane's most recent receipt is dated "2024-12-05", 
 
 TODO!: Create a stored procedure of your choice and explain how it will be useful for the organisation.
 
+
 \subsection{R8: Triggers}
 
 \begin{quotation}
@@ -663,6 +706,98 @@ TODO!: Create a trigger of your choice and explain how it will be useful for the
 I think the right thing to do here is to create a trigger that populates the \texttt{recTotal}
 based on the sum of the \texttt{lineTotal} values for all of the receipt lines associated with that receipt.
 
+\begin{lstlisting}[language=SQL]
+DELIMITER $$
+CREATE TRIGGER rl_insert_to_r_total
+BEFORE INSERT ON tRecLine
+FOR EACH ROW
+BEGIN
+	UPDATE tReceipt r
+    SET r.recTotal = r.recTotal + NEW.lineTotal 
+    WHERE r.receiptID = NEW.receiptID;
+END $$
+DELIMITER ;
+\end{lstlisting}
+
+In order to test this properly, I'm going to want to set up some testing infrastructure\dots
+Let's start with a customer record that we'll use for testing.
+Since I've already set up the \texttt{custID} column to be an auto-incrementing primary key,
+there's not much to do. I'll give the customer a name just to keep it easy to identify in the database.
+\begin{lstlisting}[language=SQL]
+INSERT INTO tCust (fName, sName) VALUES ('Testy', 'McTesterson');
+SELECT * FROM tCust WHERE fName = 'Testy' AND sName = 'McTesterson';
+\end{lstlisting}
+
+I'll note the test user's \texttt{custID} value for later use. Let's say it is 402.
+
+I'll create a receipt for the test user and note the \texttt{receiptID} value for later use. Let's say it's 71951.
+
+\begin{lstlisting}[language=SQL]
+INSERT INTO tReceipt (customerID) VALUES (402);
+SELECT * from tReceipt WHERE customerID = 402;
+\end{lstlisting}
+
+We've already made some changes to the \texttt{tReceipt} table to ensure that the \texttt{recTotal} column cannot be null, 
+so let's try inserting a receipt line and seeing how it affects the entry in the \texttt{tReceipt} table. 
+We'll use organic whole milk (1L, \pounds 2.00, productID 708) for our test.
+\begin{lstlisting}[language=SQL]
+SELECT * FROM tProduct WHERE productID = 708;
+SELECT * FROM tReceipt WHERE receiptID = 71951;
+INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71951, 708, 4);
+SELECT * FROM tReceipt WHERE receiptID = 71951;
+\end{lstlisting}
+
+The insert trigger is working as designed! Let's add a delete trigger next\dots
+
+\begin{lstlisting}[language=SQL]
+DELIMITER $$
+CREATE TRIGGER rl_delete_to_r_total
+BEFORE DELETE ON tRecLine
+FOR EACH ROW
+BEGIN
+	UPDATE tReceipt r
+    SET r.recTotal = r.recTotal - OLD.lineTotal 
+    WHERE r.receiptID = OLD.receiptID;
+END $$
+DELIMITER ;
+\end{lstlisting}
+
+We can demonstrate the delete trigger like this\dots
+\begin{lstlisting}[language=SQL]
+DELETE FROM tRecLine rl WHERE rl.receiptID=71951 AND rl.productID=708;
+SELECT * FROM tReceipt r WHERE r.receiptID=71951;
+\end{lstlisting}
+
+I don't think this setup is complete without an update trigger to handle changes to the receipt line(s).
+\begin{lstlisting}[language=SQL]
+DELIMITER $$
+CREATE TRIGGER rl_update_to_rl_total
+BEFORE UPDATE ON tRecLine
+FOR EACH ROW
+BEGIN
+	SET NEW.lineTotal = NEW.qty * (SELECT price FROM tProduct p WHERE p.productID = NEW.productID);
+END;$$
+DELIMITER ;
+
+DELIMITER $$
+CREATE TRIGGER rl_update_to_r_total
+AFTER UPDATE ON tRecLine
+FOR EACH ROW
+BEGIN
+	UPDATE tReceipt r
+	SET r.recTotal = (r.recTotal - OLD.lineTotal + NEW.lineTotal)
+	WHERE r.receiptID=NEW.receiptID;
+END;$$
+DELIMITER ;
+\end{lstlisting}
+
+Some SQL for testing the update triggers\dots
+
+\begin{lstlisting}[language=SQL]
+SELECT * FROM tRecLine WHERE receiptID = 71951;
+SELECT * FROM tReceipt WHERE receiptID = 71951;
+UPDATE tRecLine rl SET rl.qty=2 WHERE rl.receiptID=71951 AND rl.productID=708;
+\end{lstlisting}
 
 \subsection{R9: Front-End Application}
 
@@ -673,7 +808,11 @@ R9: Create a simple front-end application that can be used to access your databa
 
 \section{TASK THREE: Explain Legal and Ethical Considerations}
 
-\section{Acknowledgements, References, Errata}
+\section{References and Errata}
+
+\subsection{On the Many Dialects of SQL}
+
+\url{https://www.datacamp.com/blog/sql-server-postgresql-mysql-whats-the-difference-where-do-i-start}
 
 \subsection{\LaTeX}
 \subsubsection{ERD Voodoo}
@@ -745,6 +884,12 @@ A particularly amusing code snippet provided without comment:
 \end{center}
 
 \subsection{SQL}
+\subsubsection{R1: Alter Table} \label{sec:ref-sql-alter-table}
+\url{https://dev.mysql.com/doc/refman/9.7/en/alter-table.html}
+
+\subsubsection{R1: Foreign Keys} \label{sec:ref-sql-foreign-keys}
+\url{https://dev.mysql.com/doc/refman/9.7/en/create-table-foreign-keys.html}
+
 \subsubsection{R4: Table Joins} \label{sec:ref-sql-joins}
 
 I have to admit that this one did my brain in a bit.
@@ -773,6 +918,10 @@ The syntax for creating stored procedures varies from database to database.
 I found the following W3Schools page to be very helpful for the MySQL-specific syntax I needed for this assessment:
 
 \url{https://www.w3schools.com/mysql/mysql_stored_procedures.asp}
+
+\subsubsection{R8: Triggers} \label{sec:ref-sql-triggers}
+
+\url{https://dev.mysql.com/doc/refman/9.7/en/create-trigger.html}
 
 \section{Assessment Description}
 

@@ -1,46 +1,13 @@
-DELIMITER //
 
-CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
-BEGIN
-    SELECT 
-        rl.productID
-        , SUM(rl.qty) as quantity
-        , SUM(rl.lineTotal) as total
-    FROM tRecLine rl 
-    INNER JOIN tReceipt r 
-    ON rl.receiptID = r.receiptID
-    WHERE r.customerID = p_custID
-    GROUP BY rl.productID
-	ORDER BY rl.productID ASC;
-END//
+| ADD [CONSTRAINT [symbol]] FOREIGN KEY
+        [index_name] (col_name,...)
+        reference_definition
 
 
+ADD CONSTRAINT name FOREIGN KEY (....) ...
 
+ALTER TABLE tReceipt ADD CONSTRAINT fk_tReceipt_custID FOREIGN KEY (customerID) REFERENCES tCust(custID);
 
-DELIMITER //
+ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_receiptID FOREIGN KEY (receiptID) REFERENCES tReceipt(receiptID);
 
-CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
-BEGIN
-    SELECT 
-        rl.productID
-        , SUM(rl.qty) as quantity
-        , SUM(rl.lineTotal) as total
-    FROM tRecLine rl 
-    INNER JOIN tReceipt r 
-    ON rl.receiptID = r.receiptID
-    WHERE r.customerID = p_custID
-    AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) <= 1
-    GROUP BY rl.productID
-	ORDER BY rl.productID ASC;
-END//
-
-SELECT 
-	c.custID
-    , r.receiptDate
-    , r.recTotal
-FROM
-	tCust c 
-INNER JOIN tReceipt r
-ON c.custID = r.customerID
-ORDER BY c.custID ASC
-;
+ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_productID FOREIGN KEY (productID) REFERENCES tProduct(productID);
