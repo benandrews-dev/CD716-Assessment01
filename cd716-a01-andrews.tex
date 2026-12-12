@@ -205,15 +205,14 @@ SELECT * FROM tProduct p WHERE p.departmentID =
 
 \subsection{Entity Relationship Diagram}
 
-Primary keys are in \textbf{bold} text.
-
-Foreign keys are in \textit{italic} text.
+Primary keys are indicated with \texttt{\textcolor{red}{(PK)}} and foreign keys are 
+indicated with \texttt{\textcolor{red}{(FK)}}.
 
 \begin{center}
 \begin{tikzpicture}
 
     \pic {entitysimple={customer}{tCust}{
-        \textbf{custID} & INT \\
+        custID & INT \textcolor{red}{(PK)}\\
         fName & VARCHAR(50) \\        
         sName & VARCHAR(50) \\
         addressLine1 & VARCHAR(29) \\ 
@@ -223,30 +222,84 @@ Foreign keys are in \textit{italic} text.
     }};
 
     \pic[below=7em of customer] {entitysimple={receipt}{tReceipt}{%
-        \underline{receiptID} & INT\\
+        receiptID & INT \textcolor{red}{(PK)}\\
+        customerID & INT \textcolor{red}{(FK)}\\
         receiptDate & DATE \\        
-        customerID & INT \\
         recTotal & DECIMAL(10,2) \\ 
     }};
 
     \pic[right=7em of receipt] {entitysimple={receiptline}{tRecLine}{%
-        \underline{receiptID} & INT\\
-        \underline{productID} & INT\\
+        receiptID & INT \textcolor{red}{(PK FK)}\\
+        productID & INT \textcolor{red}{(PK FK)}\\
         receiptDate & DATE \\        
         recTotal & DECIMAL(10,2) \\ 
     }};
 
+    \pic[below=7em of receiptline] {entitysimple={product}{tProduct}{%
+        productID & INT \textcolor{red}{(PK)}\\
+        departmentID & INT \textcolor{red}{(FK)}\\
+        pName & VARCHAR(50) \\
+        price & DECIMAL(10,2) \\ 
+        size & VARCHAR(5) \\
+        unit & CHAR(5) \\
+        organic & CHAR(1) \\
+    }};
+
+    \pic[left=7em of product] {entitysimple={department}{tDepartment}{%
+        departmentID & INT \textcolor{red}{(PK)}\\
+        deptName & VARCHAR(50) \\
+    }};
 
     \draw[one to omany] (customer.south) -- node[right]{\footnotesize\texttt{has}} (receipt.north);
-    %\draw[one to omany] (empl.east) -- node[above]{\footnotesize\texttt{teaches}} (stud.west);
-    %\draw[one to one] (stud.south) -- node[left]{\footnotesize\texttt{writes}} (thesis.north);
-    %\draw[one to many] (empl.south) |- node[left, yshift=44pt, xshift=-2pt] {\footnotesize\texttt{supervises}} (thesis.west);
-        
-
+    \draw[one to omany] (receipt.east) -- node[above]{\footnotesize\texttt{is composed of}} (receiptline.west);
+    \draw[one to one] (receiptline.south) -- node[right]{\footnotesize\texttt{sold}} (product.north);
+    \draw[one to one] (product.west) -- node[above]{\footnotesize\texttt{has}} (department.east);
 \end{tikzpicture}
 \end{center}        
 
+\subsection{Data Dictionary}
 
+\begin{landscape}
+\begin{tabular}{|l|l|l|l|l|l|l|}
+    \hline
+    \makecell[l]{\textbf{FIELD}\\\textbf{NAME}} 
+    & \makecell[l]{\textbf{DATA}\\\textbf{TYPE}}  
+    & \makecell[l]{\textbf{VALIDATION}\\\textbf{RULE}} 
+    & \textbf{KEY} 
+    & \textbf{NULLABLE} 
+    & \textbf{DEFAULT} 
+    & \textbf{COMMENTS} \\ \hline
+    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tCust}} \\ \hline
+    custID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each customer \\ \hline
+    fName & VARCHAR(50) & & & & & First name of the customer \\ \hline
+    sName & VARCHAR(50) & & & & & Last name of the customer \\ \hline
+    addressLine1 & VARCHAR(29) & & & & & First line of the customer's address \\ \hline
+    addressLine2 & VARCHAR(28) & & & & & Second line of the customer's address \\ \hline
+    city & VARCHAR(50) & & & & & City of the customer's address \\ \hline
+    county & VARCHAR(50) & & & & & County of the customer's address \\ \hline
+    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tReceipt}} \\ \hline
+    receiptID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each receipt \\ \hline
+    customerID & INT & & FK & NOT NULL &  & The customer who made the purchase \\ \hline
+    receiptDate & DATE & & & &  & The date of the purchase \\ \hline
+    recTotal & DECIMAL(10,2) & $>=0$ & & NOT NULL &  & The total amount of the receipt \\ \hline
+    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tReceiptLine}} \\ \hline
+    receiptID & INT & $>0$ & PK, FK & NOT NULL &  & The receipt to which this line belongs \\ \hline
+    productID & INT & $>0$ & PK, FK & NOT NULL &  & The product sold \\ \hline
+    quantity & INT & $>0$ & & NOT NULL &  & The number of product sold \\ \hline
+    price & DECIMAL(10,2) & $>=0$ & & NOT NULL &  & The total price of the product(s) \\ \hline
+    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tProduct}} \\ \hline
+    productID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each product \\ \hline
+    pName & VARCHAR(50) & & & & & The name of the product \\ \hline
+    price & DECIMAL(10,2) & $>=0$ & & NOT NULL &  & The price of the product \\ \hline
+    size & VARCHAR(5) & & & & & The size of the product \\ \hline
+    unit & CHAR(5) & & & & & The unit of measurement for the product size \\ \hline
+    organic & CHAR(1) & & & & & Indicates whether the product is organic (y/n) \\ \hline
+    departmentID & INT & $>0$ & FK & NOT NULL &  & The department to which the product belongs \\ \hline
+    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tDepartment}} \\ \hline
+    departmentID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each department \\ \hline
+    departmentName & VARCHAR(100) & & & & & The name of the department \\ \hline
+\end{tabular}
+\end{landscape}
 
 
 \section{TASK TWO: Demonstrate That Database Can Meet Organisational Requirements}
