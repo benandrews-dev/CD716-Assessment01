@@ -39,34 +39,219 @@ Ben was here. 24
     SELECT * FROM tCustomer;        
 \end{lstlisting}
 
+\section{Introduction}
 
-\section{TASK ONE: Improved Database Design}
+In section \ref{sec:task-one}, we will describe some improvements to the 
+database design.
+In section \ref{sec:task-two}, we will demonstrate that the database can meet 
+the organisational requirements.
+In section \ref{sec:task-three}, we will explain the legal and ethical 
+considerations of the design and usage of a database holding and processing 
+customer data.
 
-Primary keys that aren't foreign keys should be set to auto-increment.
+There will be some overlap between the sections. 
+Many of the details of the database design improvements in 
+section \ref{sec:task-one} will be provided in section \ref{sec:task-two} 
+as we demonstrate that the database can meet the organisational requirements.
+
+
+\section{TASK ONE: Improved Database Design} \label{sec:task-one}
+
+The current database design is not bad. 
+It leaves some room for improvement!
+
+I'm going to start by populating a database using the provided SQL script. 
+From there, I will make incremental improvements and take note of any 
+difficulties I encounter along the way.
+
+\subsection{Primary Keys}
+Primary keys should be used to uniquely identify records in a table.
+\footnote{See \ref{sec:ref-sql-primary-keys} for more information about primary keys.}
+Let's assign primary keys to the tables in the database...
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tCust ADD CONSTRAINT PRIMARY KEY (custID);
+ALTER TABLE tProduct ADD CONSTRAINT PRIMARY KEY (productID);
+ALTER TABLE tReceipt ADD CONSTRAINT PRIMARY KEY (receiptID);
+ALTER TABLE tRecLine ADD CONSTRAINT PRIMARY KEY (receiptID, productID);
+\end{lstlisting}
+
+\subsection{Auto-Incrementing Primary Keys}
+
+Unless a primary key is also serving as a foreign key in another table, 
+it should be set to auto-increment so that it is automatically generated when 
+new records are added to the database.
+No user should be creating/assigning these values.
+
 \begin{lstlisting}[language=SQL]
 ALTER TABLE tCust MODIFY custID INT AUTO_INCREMENT;
 ALTER TABLE tProduct MODIFY productID INT AUTO_INCREMENT;
 ALTER TABLE tReceipt MODIFY receiptID INT AUTO_INCREMENT;
 \end{lstlisting}
 
-The \texttt{recTotal} column of the \texttt{tReceipt} table should be a "computed" column based on the associated
-receipt lines. 
-\begin{lstlisting}[language=SQL]
-ALTER TABLE tReceipt MODIFY recTotal DECIMAL(10,2) NOT NULL DEFAULT 0;
-\end{lstlisting}
+\subsection{Computed Columns}
 
-If we ever have any products with \texttt{NULL} prices, it might cause problems downstream.
+A common anti-pattern in database design is to store data that can be derived 
+from other data in the database. 
+Correcting this anti-pattern can improve the integrity of the database and 
+reduce the risk of data inconsistencies.
+There are two columns in the database that are currently storing data that can 
+be derived from other data in the database.
+\begin{list}{label}{spacing}
+    \item The \texttt{lineTotal} column of the \texttt{tRecLine} table.
+    \item The \texttt{recTotal} column of the \texttt{tReceipt} table.
+\end{list}
+
+Let's consider these "from the ground up"\dots
+The \texttt{lineTotal} column of the \texttt{tRecLine} table is the product of 
+the \texttt{qty} column and the \texttt{price} column of the associated element 
+in the \texttt{tProduct} table.
+Let's start by making sure that the \texttt{price} column of the 
+\texttt{tProduct} table is not \texttt{NULL} for any products in the database.
 \begin{lstlisting}[language=SQL]
 ALTER TABLE tProduct MODIFY price DECIMAL(10,2) NOT NULL;
 \end{lstlisting}
 
-\subsection{Database Imporovements}
-TODO!: Would it be sufficient to add a \texttt{tDepartment} table?
+At the risk of burying the lede, the details of how the computed columns are 
+implemented are provided in section \ref{sec:task-two-r8} when we discuss
+database triggers.
+
+\subsection{Database Improvements}
+
+There is currently no way to track products by department.
+We should add a \texttt{tDepartments} table and assign products
+to the appropriate department.
+\begin{lstlisting}[language=SQL]
+CREATE TABLE tDepartment (
+  deptID int AUTO_INCREMENT PRIMARY KEY,
+  deptName varchar(50)
+);
+\end{lstlisting}
+
+Adding a \texttt{departmentID} column to the \texttt{tProduct} table will allow us to associate products with departments.
+
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tProduct ADD COLUMN departmentID INT;
+\end{lstlisting}
+
+We can't add a foreign key constraint to the \texttt{departmentID} column of 
+the \texttt{tProduct} table until we have populated the \texttt{tDepartments} 
+table and assigned products to departments.
+This process might go more smoothly if we add an "UNASSIGNED" department to the 
+\texttt{tDepartments} table and assign all products to that department before 
+we start assigning products to their appropriate departments.
+As we assign products to their appropriate departments, we can iterate through
+the products until there are no products left in the "UNASSIGNED" department.
+
+\begin{lstlisting}[language=SQL]
+INSERT INTO tDepartment (deptID, deptName) VALUES (-1, 'UNASSIGNED');
+UPDATE tProduct p 
+SET p.departmentID = 
+	(SELECT deptID FROM tDepartment WHERE deptName = 'UNASSIGNED');
+ALTER TABLE tProduct ADD CONSTRAINT fk_tProduct_departmentID 
+    FOREIGN KEY (departmentID) REFERENCES tDepartment(deptID);
+INSERT INTO tDepartment (deptName) VALUES 
+    ('Dairy'), ('Eggs'), ('Food Cupboard'), ('Produce'), ('Bath and Body'),
+    ('Cleaning');
+\end{lstlisting}
+
+The \texttt{tProduct} table looks like it was created with departments in mind!
+We can use this to our advantage by updating the \texttt{tProduct} table by
+\texttt{productID} (as opposed to \texttt{productName}). 
+\begin{lstlisting}[language=SQL]
+UPDATE tProduct p 
+    SET p.departmentID = 
+	    (SELECT deptID FROM tDepartment WHERE deptName = 'Dairy')
+    WHERE p.productID BETWEEN 708 AND 729;
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Eggs')
+    WHERE p.pName LIKE 'eggs%';
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Dairy')
+    WHERE p.productID BETWEEN 738 AND 742;
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Food Cupboard')
+    WHERE p.productID BETWEEN 743 AND 761;
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Produce')
+    WHERE p.productID BETWEEN 762 AND 782;
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Food Cupboard')
+    WHERE p.productID BETWEEN 783 AND 792;
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Dairy')
+    WHERE p.pName LIKE 'chocolate-milk%';
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Bath and Body')
+    WHERE p.productID BETWEEN 795 AND 798;
+UPDATE tProduct p 
+    SET p.departmentID = 
+        (SELECT deptID FROM tDepartment WHERE deptName = 'Cleaning')
+    WHERE p.productID BETWEEN 799 AND 806;
+\end{lstlisting}
+
+We can check to make sure that we have assigned all products to departments 
+with the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT * FROM tProduct p WHERE p.departmentID = 
+	(SELECT d.deptID from tDepartment d WHERE d.deptName = 'UNASSIGNED');
+\end{lstlisting}
+
+\subsection{Entity Relationship Diagram}
+
+Primary keys are in \textbf{bold} text.
+
+Foreign keys are in \textit{italic} text.
+
+\begin{center}
+\begin{tikzpicture}
+
+    \pic {entitysimple={customer}{tCust}{
+        \textbf{custID} & INT \\
+        fName & VARCHAR(50) \\        
+        sName & VARCHAR(50) \\
+        addressLine1 & VARCHAR(29) \\ 
+        addressLine2 & VARCHAR(28) \\ 
+        city & VARCHAR(50) \\
+        county & VARCHAR(50) \\
+    }};
+
+    \pic[below=7em of customer] {entitysimple={receipt}{tReceipt}{%
+        \underline{receiptID} & INT\\
+        receiptDate & DATE \\        
+        customerID & INT \\
+        recTotal & DECIMAL(10,2) \\ 
+    }};
+
+    \pic[right=7em of receipt] {entitysimple={receiptline}{tRecLine}{%
+        \underline{receiptID} & INT\\
+        \underline{productID} & INT\\
+        receiptDate & DATE \\        
+        recTotal & DECIMAL(10,2) \\ 
+    }};
+
+
+    \draw[one to omany] (customer.south) -- node[right]{\footnotesize\texttt{has}} (receipt.north);
+    %\draw[one to omany] (empl.east) -- node[above]{\footnotesize\texttt{teaches}} (stud.west);
+    %\draw[one to one] (stud.south) -- node[left]{\footnotesize\texttt{writes}} (thesis.north);
+    %\draw[one to many] (empl.south) |- node[left, yshift=44pt, xshift=-2pt] {\footnotesize\texttt{supervises}} (thesis.west);
+        
+
+\end{tikzpicture}
+\end{center}        
+
+
 
 
 \section{TASK TWO: Demonstrate That Database Can Meet Organisational Requirements}
 
-\subsection{R1: Customers and Their Orders}
+\subsection{R1: Customers and Their Orders} \label{task-two-r1}
 
 \begin{quotation}
 Find all customers and their orders, most recent first. [EXTEND] Find customers with no
@@ -108,7 +293,7 @@ NOT IN (
 );
 \end{lstlisting}
 
-\subsection{R2: Organic and Non-Organic Products}
+\subsection{R2: Organic and Non-Organic Products} \label{task-two-r2}
 \begin{quotation}
 Find how many products are organic, and how many non-organic. [EXTEND] Find
 average product price for all organic products to 2 decimal places.
@@ -237,7 +422,7 @@ TODO: Average product price for all organic products to 2 decimal places.
 SELECT ROUND(AVG(p.price),2) FROM tProduct p WHERE p.organic='y';
 \end{lstlisting}
 
-\subsection{R3: Amending the Database}
+\subsection{R3: Amending the Database} \label{task-two-r3}
 
 \begin{quotation}
 Amend the database structure so that all records are uniquely identified.
@@ -269,7 +454,7 @@ ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_receiptID FOREIGN KEY (receiptID
 ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_productID FOREIGN KEY (productID) REFERENCES tProduct(productID);
 \end{lstlisting}
 
-\subsection{R4: On Products and their Popularity}
+\subsection{R4: On Products and their Popularity} \label{task-two-r4}
 
 \begin{quotation}
 Identify the most-commonly sold products, showing total number sold,
@@ -341,7 +526,7 @@ ON TT.productID = rl.productID
 ON r.receiptID = rl.receiptID;
 \end{lstlisting}
 
-\subsection{R5: A View to a Spend}
+\subsection{R5: A View to a Spend} \label{task-two-r5}
 
 \begin{quotation}
 Create a view called vSpends to show value of total purchases by each customer
@@ -508,14 +693,14 @@ INNER JOIN vQRank qr
 ON c.custID = qr.custID;
 \end{lstlisting}
 
-\subsection{R6: Amendments and Queries to Benefit the Organization}
+\subsection{R6: Amendments and Queries to Benefit the Organization} \label{task-two-r6}
 
 \begin{quotation}
 Amend and query the database and explain how your changes and functionality will
 benefit the organisation.
 \end{quotation}
 
-\subsection{R7: Stored Procedures}
+\subsection{R7: Stored Procedures} \label{task-two-r7}
 
 \begin{quotation}
 Create a stored procedure called prPurchaseHistory. For a given customer identifier,
@@ -654,7 +839,8 @@ Running this query shows that Jane's most recent receipt is dated "2024-12-05", 
 TODO!: Create a stored procedure of your choice and explain how it will be useful for the organisation.
 
 
-\subsection{R8: Triggers}
+
+\subsection{R8: Triggers} \label{task-two-r8}
 
 \begin{quotation}
 R8: Create a trigger called trRecLineTotal to automatically populate the lineTotal column in
@@ -799,14 +985,14 @@ SELECT * FROM tReceipt WHERE receiptID = 71951;
 UPDATE tRecLine rl SET rl.qty=2 WHERE rl.receiptID=71951 AND rl.productID=708;
 \end{lstlisting}
 
-\subsection{R9: Front-End Application}
+\subsection{R9: Front-End Application} \label{task-two-r9}
 
 \begin{quotation}
 R9: Create a simple front-end application that can be used to access your database.
 [EXTEND] Enable updates as well as reads via the app.
 \end{quotation}
 
-\section{TASK THREE: Explain Legal and Ethical Considerations}
+\section{TASK THREE: Explain Legal and Ethical Considerations} \label{task-three}
 
 \section{References and Errata}
 
@@ -884,6 +1070,13 @@ A particularly amusing code snippet provided without comment:
 \end{center}
 
 \subsection{SQL}
+
+\subsubsection{Primary Keys} \label{sec:ref-sql-primary-keys}
+For more information about primary keys, see 
+\url{https://dev.mysql.com/doc/refman/9.7/en/alter-table.html#alter-table-index} 
+and \url{https://dev.mysql.com/doc/refman/9.7/en/primary-key-optimization.html}.
+
+
 \subsubsection{R1: Alter Table} \label{sec:ref-sql-alter-table}
 \url{https://dev.mysql.com/doc/refman/9.7/en/alter-table.html}
 
