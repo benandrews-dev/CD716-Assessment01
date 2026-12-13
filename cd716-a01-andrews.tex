@@ -122,6 +122,13 @@ Let's start by making sure that the \texttt{price} column of the
 ALTER TABLE tProduct MODIFY price DECIMAL(10,2) NOT NULL;
 \end{lstlisting}
 
+While we are here, let's also make sure that some other columns are not nullable.
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tReceipt MODIFY recTotal DECIMAL(10,2) NOT NULL DEFAULT 0.00;
+ALTER TABLE tRecLine MODIFY lineTotal DECIMAL(10,2) NOT NULL DEFAULT 0.00;
+ALTER TABLE tRecLine MODIFY qty INT NOT NULL DEFAULT 0;
+\end{lstlisting}
+
 At the risk of burying the lede, the details of how the computed columns are 
 implemented are provided in section \ref{sec:task-two-r8} when we discuss
 database triggers.
@@ -1082,7 +1089,9 @@ CREATE TRIGGER trRecLineTotal
     BEFORE INSERT ON tRecLine
     FOR EACH ROW
 BEGIN
-    SET NEW.lineTotal = NEW.qty * (SELECT price FROM tProduct WHERE productID = NEW.productID);
+    SET NEW.lineTotal = 
+    	NEW.qty * (SELECT price FROM tProduct 
+    WHERE productID = NEW.productID);
 END$$
 DELIMITER ;
 \end{lstlisting}
@@ -1091,18 +1100,29 @@ Let's test the trigger by inserting some new records:
 \begin{lstlisting}[language=SQL]
 INSERT INTO tCust (fName) VALUES ('Testy'); %custID=402
 INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71951
-
+INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71951, 708, 4);
+SELECT * FROM tRecLine rl WHERE rl.receiptID=71951;
 \end{lstlisting}
 
-Running the same insert statement as before, we can see that the trigger has done its job and populated the \texttt{lineTotal} column for us.
-The SQL query to check the inserted record is as follows:
+The output of the last query is shown in figure \ref{fig:r8-01}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R8-01-trigger-test.png}
+    \caption{Results of the trigger test.}
+    \label{fig:r8-01}
+\end{figure}
+
+This is working as designed! Let's remove the test data in the \texttt{tRecLine}
+table so that we can use it again in a moment\dots
+
 \begin{lstlisting}[language=SQL]
-SELECT * FROM tRecLine rl WHERE rl.receiptID = 1;
+DELETE FROM tRecLine WHERE receiptID = 71951;
 \end{lstlisting}
 
-TODO!: Create a trigger of your choice and explain how it will be useful for the organisation.
-I think the right thing to do here is to create a trigger that populates the \texttt{recTotal}
-based on the sum of the \texttt{lineTotal} values for all of the receipt lines associated with that receipt.
+Now... What we would really like is for the \texttt{recTotal} column in the 
+\texttt{tReceipt} table to be automatically updated whenever a new receipt 
+line is added to the \texttt{tRecLine} table. Consider the following trigger:
 
 \begin{lstlisting}[language=SQL]
 DELIMITER $$
@@ -1117,35 +1137,30 @@ END $$
 DELIMITER ;
 \end{lstlisting}
 
-In order to test this properly, I'm going to want to set up some testing infrastructure\dots
-Let's start with a customer record that we'll use for testing.
-Since I've already set up the \texttt{custID} column to be an auto-incrementing primary key,
-there's not much to do. I'll give the customer a name just to keep it easy to identify in the database.
+Putting this trigger into action, we can insert a new receipt line and then 
+check the value of the \texttt{recTotal} column in the \texttt{tReceipt} table:
 \begin{lstlisting}[language=SQL]
-INSERT INTO tCust (fName, sName) VALUES ('Testy', 'McTesterson');
-SELECT * FROM tCust WHERE fName = 'Testy' AND sName = 'McTesterson';
+INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71952
+SELECT * FROM tReceipt WHERE customerID=402;
+INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71952, 708, 4);
+SELECT * FROM tReceipt WHERE customerID=402;
 \end{lstlisting}
 
-I'll note the test user's \texttt{custID} value for later use. Let's say it is 402.
+The output of the last query is shown in figure \ref{fig:r8-02}.
 
-I'll create a receipt for the test user and note the \texttt{receiptID} value for later use. Let's say it's 71951.
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R8-02-trigger-test.png}
+    \caption{Results of the trigger test.}
+    \label{fig:r8-02}
+\end{figure}
 
-\begin{lstlisting}[language=SQL]
-INSERT INTO tReceipt (customerID) VALUES (402);
-SELECT * from tReceipt WHERE customerID = 402;
-\end{lstlisting}
+This shows that the \texttt{recTotal} column in the \texttt{tReceipt} table is 
+being updated as expected when a new receipt line is added to the receipt.
 
-We've already made some changes to the \texttt{tReceipt} table to ensure that the \texttt{recTotal} column cannot be null, 
-so let's try inserting a receipt line and seeing how it affects the entry in the \texttt{tReceipt} table. 
-We'll use organic whole milk (1L, \pounds 2.00, productID 708) for our test.
-\begin{lstlisting}[language=SQL]
-SELECT * FROM tProduct WHERE productID = 708;
-SELECT * FROM tReceipt WHERE receiptID = 71951;
-INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71951, 708, 4);
-SELECT * FROM tReceipt WHERE receiptID = 71951;
-\end{lstlisting}
-
-The insert trigger is working as designed! Let's add a delete trigger next\dots
+NOTE: These triggers are just the beginning.
+This idea won't be completely fleshed out until we add triggers to handle 
+updates and deletes to the \texttt{tRecLine} table\dots
 
 \begin{lstlisting}[language=SQL]
 DELIMITER $$
@@ -1160,13 +1175,28 @@ END $$
 DELIMITER ;
 \end{lstlisting}
 
-We can demonstrate the delete trigger like this\dots
+Demonstrating the delete trigger\dots 
 \begin{lstlisting}[language=SQL]
-DELETE FROM tRecLine rl WHERE rl.receiptID=71951 AND rl.productID=708;
-SELECT * FROM tReceipt r WHERE r.receiptID=71951;
+INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71953
+SELECT * FROM tReceipt WHERE customerID=402;
+INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71953, 708, 4);
+SELECT * FROM tReceipt WHERE customerID=402;
+DELETE FROM tRecLine rl WHERE rl.receiptID=71953;
+SELECT * FROM tReceipt WHERE customerID=402;
 \end{lstlisting}
 
-I don't think this setup is complete without an update trigger to handle changes to the receipt line(s).
+A selection of the output of the last queries (including the delete and the 
+final select statement against the receipt) is shown in figure \ref{fig:r8-03}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R8-03-delete-trigger-test.png}
+    \caption{Results of the delete trigger test.}
+    \label{fig:r8-03}
+\end{figure}
+
+The update triggers are a little more complicated\dots 
+
 \begin{lstlisting}[language=SQL]
 DELIMITER $$
 CREATE TRIGGER rl_update_to_rl_total
@@ -1189,13 +1219,37 @@ END;$$
 DELIMITER ;
 \end{lstlisting}
 
-Some SQL for testing the update triggers\dots
-
+Consider the following SQL statements to demonstrate the update triggers:
 \begin{lstlisting}[language=SQL]
-SELECT * FROM tRecLine WHERE receiptID = 71951;
-SELECT * FROM tReceipt WHERE receiptID = 71951;
-UPDATE tRecLine rl SET rl.qty=2 WHERE rl.receiptID=71951 AND rl.productID=708;
+INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71954
+SELECT * FROM tReceipt WHERE customerID=402;
+INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71954, 708, 4);
+SELECT * FROM tReceipt WHERE customerID=402;
+UPDATE tRecLine rl SET rl.qty=2 WHERE rl.receiptID=71954 AND rl.productID=708;
+
+SELECT * 
+FROM tReceipt r 
+INNER JOIN tRecLine rl 
+ON r.receiptID = rl.receiptID 
+WHERE r.receiptID = 71954;
 \end{lstlisting}
+
+The state of the receipt before the update is shown in figure \ref{fig:r8-04}, 
+and the state of the receipt after the update is shown in figure \ref{fig:r8-05}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R8-04.png}
+    \caption{The state of the receipt before the update.}
+    \label{fig:r8-04}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R8-05.png}
+    \caption{The state of the receipt after the update.}
+    \label{fig:r8-05}
+\end{figure}
 
 \subsection{R9: Front-End Application} \label{task-two-r9}
 
