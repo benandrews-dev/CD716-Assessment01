@@ -88,6 +88,17 @@ ALTER TABLE tProduct MODIFY productID INT AUTO_INCREMENT;
 ALTER TABLE tReceipt MODIFY receiptID INT AUTO_INCREMENT;
 \end{lstlisting}
 
+\subsection{Date Colunns}
+It's very common for records to have information about when they were created
+and when they were last modified. In our example, it would make sense to add a 
+default value of \texttt{CURRDATE()} to the \texttt{receiptDate} column of the 
+\texttt{tReceipt} table so that it is automatically populated with the current 
+date when a new receipt is created without a specified date.
+
+\begin{lstlisting}[language=SQL]
+ALTER TABLE tReceipt MODIFY receiptDate DATE NOT NULL DEFAULT CURDATE();
+\end{lstlisting}
+
 \subsection{Computed Columns}
 
 A common anti-pattern in database design is to store data that can be derived 
@@ -316,7 +327,7 @@ indicated with \texttt{\textcolor{red}{(FK)}}.
     \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tReceipt}} \\ \hline
     receiptID & & NOT NULL & \makecell[l]{AUTO\_INCREMENT} & 1 \\ \hline
     customerID & & NOT NULL &  & 1 \\ \hline
-    receiptDate & & NOT NULL && 2026-10-01 \\ \hline
+    receiptDate & & NOT NULL & \texttt{CURDATE()} & 2026-10-01 \\ \hline
     recTotal & & NOT NULL &  & $1.23$ \\ \hline
     \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tReceiptLine}} \\ \hline
     receiptID & & NOT NULL &  & 1 \\ \hline
@@ -795,6 +806,176 @@ In the coming sections, we will add triggers to the database to compute
 fields that should be computed automatically (the total cost of a receipt line 
 and the total cost of a receipt).
 
+
+\subsection{R7: Stored Procedures} \label{task-two-r7}
+
+\begin{quotation}
+Create a stored procedure called prPurchaseHistory. For a given customer identifier,
+show to the total number and value of each product purchased during the last year. Run this
+for Jane Wholefood. [EXTEND] Create a stored procedure of your choice and explain how it
+will be useful for the organisation.
+\end{quotation}
+
+\subsubsection{Developing prPurchaseHistory}
+
+Let's start by finding a customer that we can use to test the stored procedure.
+Consider the following SQL query:
+
+\begin{lstlisting}[language=SQL]
+SELECT r.customerID, COUNT(*) FROM tReceipt r 
+WHERE TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) < 1
+GROUP BY r.customerID;
+\end{lstlisting}
+
+A sample of the output of this query can be seen in figure \ref{fig:r7-01}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R7-01-cust-receipt-counts.png}
+    \caption{Results of the query to get a count of receipts for each customer in the last year.}
+    \label{fig:r7-01}
+\end{figure}
+
+From this output we can see that the custemer with the ID of 12 has 3 receipts 
+in the last year.
+Let's learn a little more about these receipts through the following query:
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+	r.customerID
+    , r.receiptDate
+    , rl.productID
+    , rl.qty
+    , rl.lineTotal
+FROM tReceipt r 
+	INNER JOIN tRecLine rl 
+	ON r.receiptID=rl.receiptID
+WHERE r.customerID=12
+	AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) < 1
+ORDER BY r.receiptDate DESC ;
+\end{lstlisting}
+
+The output of this query (omitted for brevity) shows that this customer has 
+purchased several items multiple times throughout the last year. 
+Let's use the following SQL query to get more information about some of these 
+items:
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+	r.customerID
+    , r.receiptDate
+    , rl.productID
+    , rl.qty
+    , rl.lineTotal
+FROM tReceipt r 
+	INNER JOIN tRecLine rl 
+	ON r.receiptID=rl.receiptID
+WHERE r.customerID=12
+	AND (rl.productID=708 OR rl.productID=711)
+	AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) < 1
+ORDER BY r.receiptDate DESC ;
+\end{lstlisting}
+
+The output of this query is shown in figure \ref{fig:r7-02}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R7-02-purchase-history-spot-check.png}
+    \caption{Results of the query to get the purchase history for a specific product for a specific customer in the last year.}
+    \label{fig:r7-02}
+\end{figure}
+
+From the output of the previous query, we can see that this customer has
+purchased 28 of product 708 for a total of \pounds 56.00
+and 26 of product 711 for a total of \pounds 39.00.
+We can use this information to check the output of the next query:
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+	r.customerID
+    , rl.productID
+    , SUM(rl.qty)
+    , SUM(rl.lineTotal)
+FROM tReceipt r 
+	INNER JOIN tRecLine rl 
+	ON r.receiptID=rl.receiptID
+WHERE r.customerID=12
+	AND (rl.productID=708 OR rl.productID=711)
+	AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) < 1
+GROUP BY rl.productID ;
+\end{lstlisting}
+
+The output of this query is shown in figure \ref{fig:r7-03} matches our 
+expectations.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R7-03-quantity-cost-spot-check.png}
+    \caption{Results of the quantity and total cost spot check query.}
+    \label{fig:r7-03}
+\end{figure}
+
+Since this query is doing what we expect it to do, we can use it as the basis 
+for our stored procedure.
+
+\begin{lstlisting}[language=SQL]
+DELIMITER $$
+CREATE PROCEDURE prPurchaseHistory (IN p_custID INT)
+BEGIN
+	SELECT 
+		rl.productID
+        , SUM(rl.qty) AS 'Total Number Purchased'
+        , SUM(rl.lineTotal) AS 'Total Value'
+    FROM tReceipt r 
+        INNER JOIN tRecLine rl 
+        ON r.receiptID=rl.receiptID
+    WHERE r.customerID=p_custID
+        AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) < 1
+    GROUP BY rl.productID ;
+END $$
+DELIMITER ;
+\end{lstlisting}
+
+We can run the stored procedure for the customer with the ID of 12 with the 
+following SQL statement:
+
+\begin{lstlisting}[language=SQL]
+CALL prPurchaseHistory (12);
+\end{lstlisting}
+
+The output of this query is shown in figure \ref{fig:r7-04}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R7-04-purchase-history-stored-procedure.png}
+    \caption{Results of the purchase history stored procedure query for customer 12.}
+    \label{fig:r7-04}
+\end{figure}
+
+Looking at the output, we can see that the stored procedure is working as designed
+for the products that we have checked.
+
+Let's run the stored procedure for Jane Wholefood! Jane's customer ID is 1.
+Running the stored procedure with an input parameter of 1 gives us no output
+because Jane has not made any purchases in the last year.
+
+Let's look at the dates of Jane's receipts to see if that is the case:
+\begin{lstlisting}[language=SQL]
+SELECT 
+	c.custID 
+    , r.receiptDate
+FROM tCust c
+INNER JOIN tReceipt r 
+on r.customerID = c.custID
+WHERE c.custID = 1
+ORDER BY r.receiptDate DESC ;
+\end{lstlisting}
+
+Running this query shows that Jane's most recent receipt is dated 
+"2024-12-05", which is more than a year ago.
+
+\subsubsection{Stored Procedure for Department Sales}
+
 Now would be a good time to demonstrate the usefulness of the 
 \texttt{tDepartment} table. 
 We can start by adding up all of the sales for each 
@@ -802,9 +983,8 @@ department with the following SQL query:
 
 \begin{lstlisting}[language=SQL]
 SELECT 
-	d.deptID
-    , d.deptName
-    , SUM(rl.lineTotal) as 'total spend'
+	d.deptName AS 'Department Name'
+    , SUM(rl.lineTotal) AS 'Total Revenue'
 FROM tDepartment d
 INNER JOIN tProduct p
 INNER JOIN tRecLine rl 
@@ -816,181 +996,75 @@ GROUP BY d.deptID;
 \end{lstlisting}
 
 Including the receipt information in the previous query allows us to filter the 
-results by date in our following queries.
+results by date in our following queries. With that in mind, we can choose dates
+to help us with the testing. Consider the following SQL query:
+
+\begin{lstlisting}[language=SQL]
+SELECT
+	r.receiptDate
+    , d.deptName AS 'Department Name'
+    , rl.lineTotal AS 'Total Revenue'
+FROM tReceipt r 
+INNER JOIN tRecLine rl 
+ON r.receiptID=rl.receiptID
+INNER JOIN tProduct p 
+ON p.productID=rl.productID
+INNER JOIN tDepartment d 
+ON d.deptID=p.departmentID
+WHERE r.receiptDate BETWEEN '2026-09-27' AND '2026-09-28'
+GROUP BY r.receiptDate
+ORDER BY r.receiptDate DESC;
+\end{lstlisting}
+
+The output of this query is shown in figure \ref{fig:r7-05}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R7-05-department-sales-spot-check.png}
+    \caption{Results of the department sales query for the specified date range.}
+    \label{fig:r7-05}
+\end{figure}
+
+These were two very quiet days for the chain! The Dairy department had \pounds 
+6.60 in sales, and the Bath and Body department had \pounds 4.00 in sales. We
+should be able to confirm these values with our stored procedure. 
 
 \begin{lstlisting}[language=SQL]
 DELIMITER $$
 CREATE PROCEDURE prDepartmentSales(IN p_start_date DATE, IN p_end_date DATE)
 BEGIN
-SELECT 
-	d.deptID
-    , d.deptName
-    , SUM(rl.lineTotal) as 'total spend'
-FROM tDepartment d
-INNER JOIN tProduct p
-INNER JOIN tRecLine rl 
-INNER JOIN tReceipt r 
-ON r.receiptID=rl.receiptID
-ON rl.productID=p.productID
-ON p.departmentID=d.deptID
-WHERE r.receiptDate BETWEEN p_start_date AND p_end_date
-GROUP BY d.deptID
-;
+    SELECT 
+        d.deptName AS 'Department Name'
+        , SUM(rl.lineTotal) AS 'Total Revenue'
+    FROM tDepartment d
+    INNER JOIN tProduct p
+    INNER JOIN tRecLine rl 
+    INNER JOIN tReceipt r 
+    ON r.receiptID=rl.receiptID
+    ON rl.productID=p.productID
+    ON p.departmentID=d.deptID
+    WHERE r.receiptDate BETWEEN p_start_date AND p_end_date
+    GROUP BY d.deptID ;
 END$$
 DELIMITER ;
 \end{lstlisting}
 
-We can check the output of the stored procedure with the following SQL query:
+Let's check the output using the same date range as before:
 \begin{lstlisting}[language=SQL]
-SELECT 
-    SUM(r.recTotal)
-FROM tReceipt r 
-WHERE r.receiptDate BETWEEN '2025-01-01' AND '2026-01-01'
-;
+CALL prDepartmentSales('2026-09-27', '2026-09-28');
 \end{lstlisting}
+
+The output of this query is shown in figure \ref{fig:r7-06}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R7-06-stored-procedure-spot-check.png}
+    \caption{Results of the department sales stored procedurequery for the specified date range.}
+    \label{fig:r7-06}
+\end{figure}
 
 We can use the \texttt{prDepartmentSales} stored procedure build monthly and
 weekly sales reports for each department.
-
-\subsection{R7: Stored Procedures} \label{task-two-r7}
-
-\begin{quotation}
-Create a stored procedure called prPurchaseHistory. For a given customer identifier,
-show to the total number and value of each product purchased during the last year. Run this
-for Jane Wholefood. [EXTEND] Create a stored procedure of your choice and explain how it
-will be useful for the organisation.
-\end{quotation}
-
-Let's start by creating a \texttt{SELECT} statement that should give us the information we need\dots
-\begin{lstlisting}[language=SQL]
-SELECT
-	c.custID
-    , rl.productID
-    , SUM(rl.qty) AS product_quantity
-    , SUM(rl.lineTotal) AS product_total
-FROM tReceipt r
-INNER JOIN tCust c
-ON r.customerID = c.custID
-INNER JOIN tRecLine rl 
-ON r.receiptID = rl.receiptID
-WHERE c.custID = 1
-GROUP BY rl.productID
-ORDER BY rl.productID ASC
-;
-\end{lstlisting}
-
-There's a lot going on in that query, so let's do some spot checks to make sure that it is doing what we expect it to do.
-Looking at the example output, let's pull three rows and check that they make sense.
-
-\begin{center}
-\begin{tabular}{|r|r|r|r|}
-\hline
-\textbf{Customer ID} & \textbf{Product ID} & \textbf{Quantity} & \textbf{Total Cost} \\
-\hline
-1 & 753 & 8 & 12 \\
-24 & 719 & 8 & 17.60 \\
-36 & 733 & 3 & 9 \\
-\hline
-\end{tabular}
-\end{center}
-
-We can check each of these rows with the following (relatively simple) 
-SQL query with some slight modifications:
-
-\begin{lstlisting}[language=SQL]
-SELECT 
-	r.customerID
-    , rl.qty
-    , rl.lineTotal
-FROM tRecLine rl 
-INNER JOIN tReceipt r 
-ON rl.receiptID = r.receiptID
-WHERE rl.productID = <PRODUCT_ID>
-AND r.customerID = <CUSTOMER_ID>;
-\end{lstlisting}
-
-Everything checks out, and it seems like the method we used for the checking might
-be a better way to get the information we need for the stored procedure. 
-Moving some things around a bit, we can create the stored procedure as follows\footnote{See \ref{sec:ref-sql-stored-procedures} for more information.}:
-
-\begin{lstlisting}[language=SQL]
-DELIMITER //
-CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
-BEGIN
-    SELECT 
-        rl.productID
-        , SUM(rl.qty) as quantity
-        , SUM(rl.lineTotal) as total
-    FROM tRecLine rl 
-    INNER JOIN tReceipt r 
-    ON rl.receiptID = r.receiptID
-    WHERE r.customerID = p_custID
-    GROUP BY rl.productID
-	ORDER BY rl.productID ASC;
-END//
-DELIMITER ;
-\end{lstlisting}
-
-But wait!!! This doesn't check the date of the receipts to make sure that they are within the last year!
-We need to add a condition to filter the receipts based on their date. 
-I worked out the following SQL query to get the receipts within the last year:
-
-\begin{lstlisting}[language=SQL]
-SELECT 
-	r.receiptDate AS rcptDate 
-    , TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE) AS 'rAge'
-FROM tReceipt r
-WHERE TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE) <= 1
-ORDER BY rcptDate ASC;
-\end{lstlisting}
-
-Combining that with the previous query, we can create the final version of the stored procedure:
-
-\begin{lstlisting}[language=SQL]
-DELIMITER //
-
-CREATE PROCEDURE prPurchaseHistory(IN p_custID INT)
-BEGIN
-    SELECT 
-        rl.productID
-        , SUM(rl.qty) as quantity
-        , SUM(rl.lineTotal) as total
-    FROM tRecLine rl 
-    INNER JOIN tReceipt r 
-    ON rl.receiptID = r.receiptID
-    WHERE r.customerID = p_custID
-    AND TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) <= 1
-    GROUP BY rl.productID
-	ORDER BY rl.productID ASC;
-END//
-\end{lstlisting}
-
-TODO?: Should I add some checking here?
-
-TODO?: This stored procedure takes the customer ID as an input parameter.
-Is that sufficient?
-
-Let's run the stored procedure for Jane Wholefood! Jane's customer ID is 1.
-Running the stored procedure with an input parameter of 1 gives us no output
-because Jane has not made any purchases in the last year.
-Let's look at the dates of Jane's receipts to see if that is the case:
-\begin{lstlisting}[language=SQL]
-select 
-	c.custID 
-    , r.receiptDate
-from tCust c
-INNER JOIN tReceipt r 
-on r.customerID = c.custID
-WHERE c.custID = 1
-ORDER BY r.receiptDate DESC
-;
-\end{lstlisting}
-
-Running this query shows that Jane's most recent receipt is dated "2024-12-05", which is more than a year ago.        
-
-TODO!: Create a stored procedure of your choice and explain how it will be useful for the organisation.
-
-
 
 \subsection{R8: Triggers} \label{sec:task-two-r8}
 
@@ -1000,29 +1074,8 @@ the tRecLine table (including batch inserts of multiple records). [EXTEND] Creat
 your choice and explain how it will be useful for the organisation.
 \end{quotation}
 
-First things first... There's no good reason for the \texttt{lineTotal} column to not have a value.
-Let's alter the \texttt{tRecLine} table to prevent users from inserting records without a value for the \texttt{lineTotal} column:
-\begin{lstlisting}[language=SQL]
-ALTER TABLE tRecLine
-MODIFY lineTotal DECIMAL(10,2) NOT NULL;
-\end{lstlisting}
-
-Let's try inserting a bogus record into the \texttt{tRecLine} table to see what happens:
-\begin{lstlisting}[language=SQL]
-INSERT INTO tRecLine (receiptID, productID, qty)
-VALUES (1, 708, 4);
-\end{lstlisting}
-
-NOTE: We don't have referential integrity set up yet, 
-so this insert should not notice/complain about the fact that there is no receipt with a \texttt{receiptID} of 1.
-Sure enough, the insert fails with the following error message:
-\begin{verbatim}
-MySQL said: Documentation
-
-#1364 - Field 'lineTotal' doesn't have a default value
-\end{verbatim}
-
-Skipping right along... Let's add a trigger to automatically populate the \texttt{lineTotal} column when a new record is inserted into the \texttt{tRecLine} table:
+Let's add a trigger to automatically populate the \texttt{lineTotal} column 
+when a new record is inserted into the \texttt{tRecLine} table:
 \begin{lstlisting}[language=SQL]
 DELIMITER $$
 CREATE TRIGGER trRecLineTotal
@@ -1032,6 +1085,13 @@ BEGIN
     SET NEW.lineTotal = NEW.qty * (SELECT price FROM tProduct WHERE productID = NEW.productID);
 END$$
 DELIMITER ;
+\end{lstlisting}
+
+Let's test the trigger by inserting some new records:
+\begin{lstlisting}[language=SQL]
+INSERT INTO tCust (fName) VALUES ('Testy'); %custID=402
+INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71951
+
 \end{lstlisting}
 
 Running the same insert statement as before, we can see that the trigger has done its job and populated the \texttt{lineTotal} column for us.
@@ -1176,50 +1236,6 @@ and I found a very helpful post on Overleaf.
 This led me down a rabbit hole to CTAN documentation for the \texttt{listings} package, which I found very helpful.
 
 \url{https://www.ctan.org/pkg/listings}
-
-At times, I found the documentation distracting in its level of detail. 
-A particularly amusing code snippet provided without comment:
-
-\begin{center}
-    \def\sample{\begin{lstlisting}^^J WOMEN\ \ are
-                                  ^^J \ \ \ \ \ \ \ MEN
-                                  ^^J WOMEN are
-                                  ^^J better MEN \end{lstlisting}}
-    \newdimen\lstdocwidth
-    \lstdocwidth=80pt
-    \lstset{style={},language={}}
-    \hbox{\begin{minipage}[t]{\lstdocwidth}
-        \centering%
-        \texttt{columns=}\\
-        \phantom{(at ?)}\\
-        {\lstset{basicstyle=\ttfamily, basewidth=0.51em}
-        \sample}
-    \end{minipage}
-    \quad
-    \begin{minipage}[t]{\lstdocwidth}
-        \centering%
-        \texttt{fixed}\\
-        (at {\makeatletter\lst@widthfixed})\\
-        {\lstset{columns=fixed}
-        \sample}
-    \end{minipage}
-    \quad
-    \begin{minipage}[t]{\lstdocwidth}
-        \centering%
-        \texttt{flexible}\\
-        (at {\makeatletter\lst@widthflexible})\\
-        {\lstset{columns=flexible}
-        \sample}
-    \end{minipage}
-    \quad
-    \begin{minipage}[t]{\lstdocwidth}
-        \centering%
-        \texttt{fullflexible}\\
-        (at {\makeatletter\lst@widthflexible})\\
-        {\lstset{columns=fullflexible}
-        \sample}
-    \end{minipage}}
-\end{center}
 
 \subsection{SQL}
 
