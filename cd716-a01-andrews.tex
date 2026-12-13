@@ -96,10 +96,10 @@ Correcting this anti-pattern can improve the integrity of the database and
 reduce the risk of data inconsistencies.
 There are two columns in the database that are currently storing data that can 
 be derived from other data in the database.
-\begin{list}{label}{spacing}
+\begin{itemize}
     \item The \texttt{lineTotal} column of the \texttt{tRecLine} table.
     \item The \texttt{recTotal} column of the \texttt{tReceipt} table.
-\end{list}
+\end{itemize}
 
 Let's consider these "from the ground up"\dots
 The \texttt{lineTotal} column of the \texttt{tRecLine} table is the product of 
@@ -361,9 +361,9 @@ ORDER BY r.receiptDate DESC;
 
 The output of this query can be seen in figure \ref{fig:r1-01}.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=1\textwidth]{screenshots/R1-01-customers-and-orders.png}
+    \includegraphics[width=0.8\textwidth]{screenshots/R1-01-customers-and-orders.png}
     \caption{Results of the query to find all customers and their orders, most recent first.}
     \label{fig:r1-01}
 \end{figure}
@@ -384,9 +384,9 @@ NOT IN (
 
 The output of this query can be seen in figure \ref{fig:r1-02}.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=1\textwidth]{screenshots/R1-02-customers-with-no-orders.png}
+    \includegraphics[width=0.8\textwidth]{screenshots/R1-02-customers-with-no-orders.png}
     \caption{Results of the query to find all customers with no orders.}
     \label{fig:r1-02}
 \end{figure}
@@ -445,9 +445,9 @@ AND p.organic = 'y';
 
 The output of this query can be seen in figure \ref{fig:r2-01}.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=1\textwidth]{screenshots/R2-01-products-with-names-lacking-org.png}
+    \includegraphics[width=0.8\textwidth]{screenshots/R2-01-products-with-names-lacking-org.png}
     \caption{Results of the query to find all products with the organic flag set to 'y' but with names lacking the "-org" suffix.}
     \label{fig:r2-01}
 \end{figure}
@@ -466,9 +466,9 @@ OR p.pName LIKE 'onions-brown%';
 
 The output of this query can be seen in figure \ref{fig:r2-02}.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=1\textwidth]{screenshots/R2-02-onions-and-peppers-info-01.png}
+    \includegraphics[width=0.8\textwidth]{screenshots/R2-02-onions-and-peppers-info-01.png}
     \caption{Results of the query to find all products with names beginning with "peppers-mixed" or "onions-brown".}
     \label{fig:r2-02}
 \end{figure}
@@ -490,9 +490,9 @@ UPDATE tProduct p SET p.pName='onions-brown-org' WHERE p.productID=766;
 After these updates, the output of the query to find all products with names 
 beginning with "peppers-mixed" or "onions-brown" is much more sensible as is shown in figure \ref{fig:r2-03}.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=1\textwidth]{screenshots/R2-03-onions-and-peppers-info-02.png}
+    \includegraphics[width=0.8\textwidth]{screenshots/R2-03-onions-and-peppers-info-02.png}
     \caption{Results of the query to find all products with names beginning with "peppers-mixed" or "onions-brown" AFTER the updates.}
     \label{fig:r2-03}
 \end{figure}
@@ -505,6 +505,7 @@ SELECT ROUND(AVG(p.price),2) FROM tProduct p WHERE p.organic='y';
 
 Running this query shows that the average price of all organic products is currently $4.78$.
 
+\newpage
 \subsection{R3: Amending the Database} \label{task-two-r3}
 
 \begin{quotation}
@@ -512,17 +513,11 @@ Amend the database structure so that all records are uniquely identified.
 [EXTEND] Enforce referential integrity between linked tables.
 \end{quotation}
 
-Let's start by adding primary keys to the tables.
-\begin{lstlisting}[language=SQL]
-ALTER TABLE `tCust` ADD PRIMARY KEY(`custID`);
-ALTER TABLE `tProduct` ADD PRIMARY KEY(`productID`);
-ALTER TABLE `tReceipt` ADD PRIMARY KEY(`receiptID`);
-ALTER TABLE `tRecLine` ADD PRIMARY KEY(`receiptID`, `productID`);
-\end{lstlisting}
+We have already amended the database by adding primary keys and setting some 
+primary keys to auto-increment. Let's now enforce referential integrity between 
+linked tables by adding foreign key constraints.
 
-TODO: More work to be done here.
-
-\subsection{Foreign Keys}
+\subsubsection{Foreign Keys}
 
 The \texttt{customerID} column of the \texttt{tReceipt} table should be a foreign key 
 that references the \texttt{custID} column of the \texttt{tCust} table.
@@ -536,6 +531,8 @@ Receipt lines should be associated with receipts and products that are already i
 ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_receiptID FOREIGN KEY (receiptID) REFERENCES tReceipt(receiptID);
 ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_productID FOREIGN KEY (productID) REFERENCES tProduct(productID);
 \end{lstlisting}
+
+NOTE: We've already added a foreign key constraint to the \texttt{departmentID} column of the \texttt{tProduct} table.
 
 \subsection{R4: On Products and their Popularity} \label{task-two-r4}
 
@@ -555,21 +552,32 @@ GROUP BY rl.productID
 ORDER BY SUM(rl.qty) DESC;
 \end{lstlisting}
 
-That's a good start. From there, we can add the sales values and join the \texttt{tProduct} table to get the product names:
+That's a good start. From there, we can add the sales values and join the 
+\texttt{tProduct} table to get the product names:
 
 \begin{lstlisting}[language=SQL]
 SELECT 
-    p.pName AS 'product name'
-    , SUM(rl.lineTotal) AS 'sales value'
+	p.pName AS 'Product Name'
+    , SUM(rl.qty) AS 'Quantity'
+    , SUM(rl.lineTotal) AS 'Total Sales'
 FROM tRecLine rl 
-INNER JOIN tProduct p
-ON p.productID = rl.productID
+INNER JOIN tProduct p 
+ON rl.productID=p.productID
 GROUP BY rl.productID
 ORDER BY SUM(rl.qty) DESC;
 \end{lstlisting}
 
+The output of this query can be seen in figure \ref{fig:r4-01}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R4-01-total-sales-by-product.png}
+    \caption{Results of the query to get sales figures for all products.}
+    \label{fig:r4-01}
+\end{figure}
+
 This satisfies the first part of the requirement. 
-For the second part... 
+For the second part\dots 
 Let's start by getting the product IDs and product names of the 10 most popular products:
 \begin{lstlisting}[language=SQL]
 SELECT 
@@ -583,6 +591,15 @@ GROUP BY rl.productID
 ORDER BY SUM(rl.qty) DESC
 LIMIT 10;
 \end{lstlisting}
+
+The output of this query can be seen in figure \ref{fig:r4-02}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R4-02-top-10-popular-products.png}
+    \caption{Results of the query to get the top 10 most popular products.}
+    \label{fig:r4-02}
+\end{figure}
 
 The "path" from the top ten most commonly sold products to the customers
 who bought them is a bit convoluted. 
@@ -606,8 +623,54 @@ INNER JOIN (
     LIMIT 10
 ) TT 
 ON TT.productID = rl.productID
-ON r.receiptID = rl.receiptID;
+ON r.receiptID = rl.receiptID
+ORDER BY r.customerID ASC;
 \end{lstlisting}
+
+The output of this query can be seen in figure \ref{fig:r4-03}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R4-03-customerids-of-customers-who-bought-top-10-popular-products.png}
+    \caption{Results of the query to get the customer IDs of customers who bought the top 10 most popular products.}
+    \label{fig:r4-03}
+\end{figure}
+
+Finally, we can use the results of the previous query to get information about 
+the customers we're interested in using the following query:
+
+\begin{lstlisting}[language=SQL]
+SELECT
+	c.*
+FROM tCust c 
+WHERE c.custID IN 
+(
+SELECT DISTINCT r.customerID
+FROM tReceipt r
+INNER JOIN tRecLine rl 
+INNER JOIN (
+    SELECT 
+        rl.productID
+        , sum(rl.qty) as 'total_quantity'
+    FROM tRecLine rl
+    GROUP BY rl.productID
+    ORDER BY SUM(rl.qty) DESC
+    LIMIT 10
+) TT 
+ON TT.productID = rl.productID
+ON r.receiptID = rl.receiptID
+) ORDER BY c.custID ASC;
+\end{lstlisting}
+
+The output of this query can be seen in figure \ref{fig:r4-04}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R4-04-customers-who-bought-top-10-popular-products.png}
+    \caption{Results of the query to get information about customers who bought the top 10 most popular products.}
+    \label{fig:r4-04}
+\end{figure}
+
 
 \subsection{R5: A View to a Spend} \label{task-two-r5}
 
@@ -618,26 +681,10 @@ create customer groupings for all customers (quartile: Q1, Q2, Q3, Q4 based on t
 spending). All new customers to be Q1 (no spend so far).
 \end{quotation}
 
-Looking back on it... There are some tricksy bits in this section!
-I'm going to be noting some of my backtracking steps as I go along.
-
-\begin{lstlisting}[language=SQL]
-SELECT 
-    SUM(r.recTotal) AS total_spend
-    , c.custID
-FROM tCust c
-INNER JOIN tReceipt r 
-ON c.custID = r.customerID
-GROUP BY r.customerID
-ORDER BY total_spend DESC
-;
-\end{lstlisting}
-
-This felt like a good start, but it sent me down a path that did not end well. 
-The problem here is the \texttt{INNER JOIN}.
-If a customer has not made any purchases, then they will not have any receipts in the \texttt{tReceipt} table, 
-and they will not be included in the results of this query. 
-We need to use a \texttt{LEFT JOIN} instead of an \texttt{INNER JOIN} so that we can include customers who have not made any purchases.
+Doing an \texttt{INNER JOIN} between the \texttt{tCust} and \texttt{tReceipt} 
+tables won't include customers who have not made any purchases.
+We need to use a \texttt{LEFT JOIN} instead of an \texttt{INNER JOIN} so that 
+we can include customers who have not made any purchases.
 \footnote{See \ref{sec:ref-sql-left-join} for more information.}
 
 \begin{lstlisting}[language=SQL]
@@ -648,6 +695,7 @@ FROM tCust c
 LEFT JOIN tReceipt r 
 ON c.custID = r.customerID
 GROUP BY r.customerID
+ORDER BY c.custID ASC
 ;
 \end{lstlisting}
 
@@ -662,8 +710,18 @@ SELECT
 FROM tCust c
 LEFT JOIN tReceipt r 
 ON c.custID = r.customerID
-GROUP BY c.custID;
+GROUP BY c.custID
+ORDER BY c.custID ASC;
 \end{lstlisting}
+
+A sample of the output of this query can be seen in figure \ref{fig:r5-01}.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R5-01-customers-and-their-total-spend.png}
+    \caption{Results of the query to get information about customers and their total spending.}
+    \label{fig:r5-01}
+\end{figure}
 
 Wrapping that \texttt{SELECT} statement in a \texttt{CREATE VIEW} statement gives us the view we need:
 
@@ -675,106 +733,48 @@ SELECT
 FROM tCust c
 LEFT JOIN tReceipt r 
 ON c.custID = r.customerID
-GROUP BY c.custID;
+GROUP BY c.custID
+ORDER BY c.custID ASC;
 \end{lstlisting}
 
-Running \texttt{SELECT COUNT(*) FROM vSpend} shows that there are 100 customers in the view, 
-which is consistent with the number of customers in the \texttt{tCust} table.
-
-Now that we have the spending information in an easily-accessible view, we can create a 
-ranking of the customers based on their total spending. 
-From the ranking, we'll calculate the fractional rank of each customer. 
-We'll use the fractional rank to assign a quartile to each customer.
-
-I think we're going to want to use the \texttt{ROW\_NUMBER()} function for the ranking.
-\footnote{See \ref{sec:ref-sql-rank} for more information.} 
-(NOTE (TODO?): There is probably some work/consideration to be done around tie-breaking.
-For now, I'm satisfied with using \texttt{ROW\_NUMBER()}.)
+We can use the basic idea from the previous query to create a view that shows 
+quartile rankings for all customers based on their total spending.
 
 \begin{lstlisting}[language=SQL]
 SELECT 
-    custID
-    , ROW_NUMBER() OVER (ORDER BY total_spend DESC) AS rank
-FROM vSpend s
-;
+    COALESCE(SUM(r.recTotal),0) AS total_spend
+    , NTILE(4) OVER w AS 'Quartile Number'
+    , c.*
+FROM tCust c
+LEFT JOIN tReceipt r 
+ON c.custID = r.customerID
+GROUP BY c.custID
+WINDOW w AS (ORDER BY COALESCE(SUM(r.recTotal),0) ASC);
 \end{lstlisting}
 
-Creating a view for the rankings\dots
+From there, all we need is a \texttt{CONCAT()} call to turn the quartile 
+number into a string that we can use for the quartile ranking:
 
 \begin{lstlisting}[language=SQL]
-CREATE VIEW vRank AS
 SELECT 
-    custID
-    , ROW_NUMBER() OVER (ORDER BY total_spend DESC) AS rank
-FROM vSpend s
-;
+    COALESCE(SUM(r.recTotal),0) AS total_spend
+    , CONCAT('Q', NTILE(4) OVER w) AS 'Quartile'
+    , c.*
+FROM tCust c
+LEFT JOIN tReceipt r 
+ON c.custID = r.customerID
+GROUP BY c.custID
+WINDOW w AS (ORDER BY COALESCE(SUM(r.recTotal),0) ASC);
 \end{lstlisting}
 
-I needed to do a little bit of debugging to get the next step to work properly...
+A sample of the output of this query can be seen in figure \ref{fig:r5-02}.
 
-\begin{lstlisting}[language=SQL]
-SELECT
-    custID
-    , rank
-    , rank / (SELECT COUNT(*) FROM tCust) as fracRank
-FROM vRank
-ORDER BY rank ASC
-;
-\end{lstlisting}
-
-Running the above query, I can see that the LOWER values of the \texttt{fracRank} column are associated with the biggest spenders.
-I think it would be more intuitive if the bigger spenders had the HIGHER values of the \texttt{fracRank} column. 
-We can fix that by changing the \texttt{fracRank} calculation to be 
-\texttt{1 - (rank / (SELECT COUNT(*) FROM tCust))} instead of \texttt{rank / (SELECT COUNT(*) FROM tCust)}.
-
-\begin{lstlisting}[language=SQL]
-SELECT
-    custID
-    , rank
-    , 1 - (rank / (SELECT COUNT(*) FROM tCust)) as fracRank
-FROM vRank
-ORDER BY rank ASC
-;
-\end{lstlisting}
-
-Creating a view for the fractional rankings\dots
-
-\begin{lstlisting}[language=SQL]
-CREATE VIEW vFracRank AS
-SELECT
-    custID
-    , rank
-    , 1 - (rank / (SELECT COUNT(*) FROM tCust)) as fracRank
-FROM vRank
-;
-\end{lstlisting}
-
-Creating a view for the quartile rankings\dots
-
-\begin{lstlisting}[language=SQL]
-CREATE VIEW vQRank AS
-SELECT 
-    fr.*
-    , CASE
-        WHEN fr.fracRank > 0.75 THEN 'Q4'
-        WHEN fr.fracRank > 0.5 THEN 'Q3'
-        WHEN fr.fracRank > 0.25 THEN 'Q2'
-        ELSE 'Q1'
-        END AS quartile
-FROM vFracRank fr;
-\end{lstlisting}
-
-And all of that brings us to the final step of creating a view that shows all customer information along with their quartile ranking:
-
-\begin{lstlisting}[language=SQL]
-CREATE VIEW vCustWithQuartile AS 
-SELECT
-    c.*
-    , qr.quartile
-FROM tCust c 
-INNER JOIN vQRank qr
-ON c.custID = qr.custID;
-\end{lstlisting}
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R5-02-customers-and-their-quartile-rankings.png}
+    \caption{Results of the query to get information about customers and their quartile rankings.}
+    \label{fig:r5-02}
+\end{figure}
 
 \subsection{R6: Amendments and Queries to Benefit the Organization} \label{task-two-r6}
 
@@ -782,6 +782,75 @@ ON c.custID = qr.custID;
 Amend and query the database and explain how your changes and functionality will
 benefit the organisation.
 \end{quotation}
+
+We have already made a number of amendments to the database, including:
+\begin{itemize}
+    \item Adding primary keys to all tables.
+    \item Setting primary keys to auto-increment where appropriate.
+    \item Adding foreign key constraints to enforce referential integrity between linked tables.
+    \item Adding a new table and assigning products to departments.
+\end{itemize}
+
+In the coming sections, we will add triggers to the database to compute
+fields that should be computed automatically (the total cost of a receipt line 
+and the total cost of a receipt).
+
+Now would be a good time to demonstrate the usefulness of the 
+\texttt{tDepartment} table. 
+We can start by adding up all of the sales for each 
+department with the following SQL query:
+
+\begin{lstlisting}[language=SQL]
+SELECT 
+	d.deptID
+    , d.deptName
+    , SUM(rl.lineTotal) as 'total spend'
+FROM tDepartment d
+INNER JOIN tProduct p
+INNER JOIN tRecLine rl 
+INNER JOIN tReceipt r 
+ON r.receiptID=rl.receiptID
+ON rl.productID=p.productID
+ON p.departmentID=d.deptID
+GROUP BY d.deptID;
+\end{lstlisting}
+
+Including the receipt information in the previous query allows us to filter the 
+results by date in our following queries.
+
+\begin{lstlisting}[language=SQL]
+DELIMITER $$
+CREATE PROCEDURE prDepartmentSales(IN p_start_date DATE, IN p_end_date DATE)
+BEGIN
+SELECT 
+	d.deptID
+    , d.deptName
+    , SUM(rl.lineTotal) as 'total spend'
+FROM tDepartment d
+INNER JOIN tProduct p
+INNER JOIN tRecLine rl 
+INNER JOIN tReceipt r 
+ON r.receiptID=rl.receiptID
+ON rl.productID=p.productID
+ON p.departmentID=d.deptID
+WHERE r.receiptDate BETWEEN p_start_date AND p_end_date
+GROUP BY d.deptID
+;
+END$$
+DELIMITER ;
+\end{lstlisting}
+
+We can check the output of the stored procedure with the following SQL query:
+\begin{lstlisting}[language=SQL]
+SELECT 
+    SUM(r.recTotal)
+FROM tReceipt r 
+WHERE r.receiptDate BETWEEN '2025-01-01' AND '2026-01-01'
+;
+\end{lstlisting}
+
+We can use the \texttt{prDepartmentSales} stored procedure build monthly and
+weekly sales reports for each department.
 
 \subsection{R7: Stored Procedures} \label{task-two-r7}
 
@@ -923,7 +992,7 @@ TODO!: Create a stored procedure of your choice and explain how it will be usefu
 
 
 
-\subsection{R8: Triggers} \label{task-two-r8}
+\subsection{R8: Triggers} \label{sec:task-two-r8}
 
 \begin{quotation}
 R8: Create a trigger called trRecLineTotal to automatically populate the lineTotal column in
