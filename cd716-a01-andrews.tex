@@ -3,42 +3,6 @@
 
 \begin{document}
 
-\section{TESTING AND DEMO SECTION}
-
-Ben was here. 24
-
-\begin{center}
-\begin{tikzpicture}
-
-    \pic {entitysimple={empl}{Employee}{ \\
-        Username: & \textcolor{red}{(PK)} \\
-        Password: & varchar(255) \\        
-        Name: & varchar(255) \\
-        LastName: & varchar(255) \\ 
-    }};
-
-    \pic[right=7em of empl] {entitysimple={stud}{Student}{%
-        Username: & \textcolor{red}{(PK)} \\
-        Password: & varchar(255) \\        
-        Name: & varchar(255) \\
-        LastName: & varchar(255) \\ 
-    }};
-    \pic[below=12ex of stud] {entitysimple={thesis}{Thesis}{%
-            Title: & \textcolor{red}{(PK)} \\
-            Year: & numeric(4) \\        
-    }};
-    \draw[one to omany] (empl.east) -- node[above]{\footnotesize\texttt{teaches}} (stud.west);
-    \draw[one to one] (stud.south) -- node[left]{\footnotesize\texttt{writes}} (thesis.north);
-    \draw[one to many] (empl.south) |- node[left, yshift=44pt, xshift=-2pt] {\footnotesize\texttt{supervises}} (thesis.west);
-        
-
-\end{tikzpicture}
-\end{center}        
-
-\begin{lstlisting}[language=SQL]
-    SELECT * FROM tCustomer;        
-\end{lstlisting}
-
 \section{Introduction}
 
 In section \ref{sec:task-one}, we will describe some improvements to the 
@@ -54,11 +18,19 @@ Many of the details of the database design improvements in
 section \ref{sec:task-one} will be provided in section \ref{sec:task-two} 
 as we demonstrate that the database can meet the organisational requirements.
 
+\subsection{On MySQL}
+
+I have chosen to use MySQL for this assessment.
+Not all of the SQL statements provided in the assessment specification are 
+compatible with other database systems.
+Because I stuck with one implementation of SQL, I was able to focus on the 
+requirements of the assessment rather than the differences between SQL dialects.
+At the end of the day, I'm happy that I was able to spend a lot of quality 
+time with the MySQL manual.
+\footnote{\url{https://dev.mysql.com/doc/refman/9.7/en/sql-statements.html}}
+
 
 \section{TASK ONE: Improved Database Design} \label{sec:task-one}
-
-The current database design is not bad. 
-It leaves some room for improvement!
 
 I'm going to start by populating a database using the provided SQL script. 
 From there, I will make incremental improvements and take note of any 
@@ -145,7 +117,8 @@ CREATE TABLE tDepartment (
 );
 \end{lstlisting}
 
-Adding a \texttt{departmentID} column to the \texttt{tProduct} table will allow us to associate products with departments.
+Adding a \texttt{departmentID} column to the \texttt{tProduct} table will 
+allow us to associate products with departments.
 
 \begin{lstlisting}[language=SQL]
 ALTER TABLE tProduct ADD COLUMN departmentID INT;
@@ -689,7 +662,6 @@ The output of this query can be seen in figure \ref{fig:r4-04}.
     \label{fig:r4-04}
 \end{figure}
 
-
 \subsection{R5: A View to a Spend} \label{task-two-r5}
 
 \begin{quotation}
@@ -812,7 +784,6 @@ We have already made a number of amendments to the database, including:
 In the coming sections, we will add triggers to the database to compute
 fields that should be computed automatically (the total cost of a receipt line 
 and the total cost of a receipt).
-
 
 \subsection{R7: Stored Procedures} \label{task-two-r7}
 
@@ -1120,7 +1091,7 @@ table so that we can use it again in a moment\dots
 DELETE FROM tRecLine WHERE receiptID = 71951;
 \end{lstlisting}
 
-Now... What we would really like is for the \texttt{recTotal} column in the 
+It would be nice if the \texttt{recTotal} column in the 
 \texttt{tReceipt} table to be automatically updated whenever a new receipt 
 line is added to the \texttt{tRecLine} table. Consider the following trigger:
 
@@ -1158,7 +1129,7 @@ The output of the last query is shown in figure \ref{fig:r8-02}.
 This shows that the \texttt{recTotal} column in the \texttt{tReceipt} table is 
 being updated as expected when a new receipt line is added to the receipt.
 
-NOTE: These triggers are just the beginning.
+These triggers are just the beginning.
 This idea won't be completely fleshed out until we add triggers to handle 
 updates and deletes to the \texttt{tRecLine} table\dots
 
@@ -1258,7 +1229,52 @@ R9: Create a simple front-end application that can be used to access your databa
 [EXTEND] Enable updates as well as reads via the app.
 \end{quotation}
 
+
+
 \section{TASK THREE: Explain Legal and Ethical Considerations} \label{sec:task-three}
+
+Our customers are trusting us with their personal information, and we have an 
+ethical responsibility to protect that information as well as we can. 
+This responsibility is codified in law (the UK GDPR and the Data Protection Act 
+2018
+\footnote{\url{https://www.legislation.gov.uk/ukpga/2018/12/pdfs/ukpga_20180012_en.pdf}}
+), and we need to make sure that we are in compliance.
+Some aspects that we need to consider include:
+\begin{itemize}
+    \item Following the principle of least privilege to prevent unnecessary access to sensitive information from within our organization.
+    \item Implementing the right to be forgotten (right to erasure) to allow customers to request that their personal information be deleted.
+    \item Storing users' personal information in geographically-appropriate locations to comply with data sovereignty laws.
+\end{itemize}
+
+For people within our organization, we want to practice the principle of least 
+privilege. 
+No one should have access to information that they don't need to do their job.
+In Amazon Web Services (AWS), we can use Identity and Access Management (IAM) to create
+users and groups with specific permissions to access only the resources they need.
+\footnote{\url{https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html}}
+
+The right to be forgotten (right to erasure) is a legal requirement in the UK, 
+and its implementation could have some interesting implications for the database
+we have been designing. 
+It's easy enough to delete a customer from the \texttt{tCust} table, but what 
+about the receipts and receipt lines associated with that customer? 
+We could delete those records as well, but that would leave us with gaps in our 
+sales data. 
+I think it would be acceptable to update all of the receipts for the customer
+to have an agreed-upon "anonymous" customer ID, and then delete the customer 
+from the \texttt{tCust} table.
+
+The UK GDPR and the Data Protection Act 2018 require that personal information
+be stored in geographically-appropriate locations.
+Most (all?) of the cloud service providers have tools to help us comply with 
+this requirement.
+For example, AWS uses geographically-grouped servers to store data, and we 
+can choose which region to use when we create our database instances.
+
+Our customers have the right to know what information we are storing about them
+and to be able to correct that information if it is inaccurate.
+Given the current state of the database, this would/should be trivial to 
+implement.
 
 \section{References and Errata}
 
