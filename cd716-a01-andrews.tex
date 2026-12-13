@@ -260,49 +260,84 @@ indicated with \texttt{\textcolor{red}{(FK)}}.
 \subsection{Data Dictionary}
 
 \begin{landscape}
-\begin{tabular}{|l|l|l|l|l|l|l|}
+\begin{tabular}{|l|l|l|l|}
     \hline
-    \makecell[l]{\textbf{FIELD}\\\textbf{NAME}} 
-    & \makecell[l]{\textbf{DATA}\\\textbf{TYPE}}  
-    & \makecell[l]{\textbf{VALIDATION}\\\textbf{RULE}} 
+    \textbf{FIELD NAME} 
+    & \textbf{DATA TYPE}
     & \textbf{KEY} 
+    & \textbf{COMMENTS} \\ \hline
+    \multicolumn{4}{|l|}{\cellcolor{lightgray} \textbf{tCust}} \\ \hline
+    custID & INT & PK & Unique identifier for each customer \\ \hline
+    fName & VARCHAR(50) & & First name of the customer \\ \hline
+    sName & VARCHAR(50) & & Last name of the customer \\ \hline
+    addressLine1 & VARCHAR(29) & & First line of the customer's address \\ \hline
+    addressLine2 & VARCHAR(28) & & Second line of the customer's address \\ \hline
+    city & VARCHAR(50) & & City of the customer's address \\ \hline
+    county & VARCHAR(50) & & County of the customer's address \\ \hline
+    \multicolumn{4}{|l|}{\cellcolor{lightgray} \textbf{tReceipt}} \\ \hline
+    receiptID & INT & PK & Unique identifier for each receipt \\ \hline
+    customerID & INT & FK & The customer who made the purchase \\ \hline
+    receiptDate & DATE & & The date of the purchase \\ \hline
+    recTotal & DECIMAL(10,2) & & The total amount of the receipt \\ \hline
+    \multicolumn{4}{|l|}{\cellcolor{lightgray} \textbf{tReceiptLine}} \\ \hline
+    receiptID & INT & PK, FK & The receipt to which this line belongs \\ \hline
+    productID & INT & PK, FK & The product sold \\ \hline
+    quantity & INT & & The number of product sold \\ \hline
+    price & DECIMAL(10,2) & & The total price of the product(s) \\ \hline
+    \multicolumn{4}{|l|}{\cellcolor{lightgray} \textbf{tProduct}} \\ \hline
+    productID & INT & PK  & Unique identifier for each product \\ \hline
+    pName & VARCHAR(50) & & The name of the product \\ \hline
+    price & DECIMAL(10,2) & & The price of the product \\ \hline
+    size & VARCHAR(5) & & The size of the product \\ \hline
+    unit & CHAR(5) & & The unit of measurement for the product size \\ \hline
+    organic & CHAR(1) & & Indicates whether the product is organic (y/n) \\ \hline
+    departmentID & INT & FK & The department to which the product belongs \\ \hline
+    \multicolumn{4}{|l|}{\cellcolor{lightgray} \textbf{tDepartment}} \\ \hline
+    departmentID & INT & PK & Unique identifier for each department \\ \hline
+    departmentName & VARCHAR(50) & & The name of the department \\ \hline
+\end{tabular}
+
+
+\begin{tabular}{|l|l|l|l|l|}
+    \hline
+    \textbf{FIELD NAME} 
+    & \textbf{VALIDATION RULE} 
     & \textbf{NULLABLE} 
     & \textbf{DEFAULT} 
-    & \textbf{COMMENTS} \\ \hline
-    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tCust}} \\ \hline
-    custID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each customer \\ \hline
-    fName & VARCHAR(50) & & & & & First name of the customer \\ \hline
-    sName & VARCHAR(50) & & & & & Last name of the customer \\ \hline
-    addressLine1 & VARCHAR(29) & & & & & First line of the customer's address \\ \hline
-    addressLine2 & VARCHAR(28) & & & & & Second line of the customer's address \\ \hline
-    city & VARCHAR(50) & & & & & City of the customer's address \\ \hline
-    county & VARCHAR(50) & & & & & County of the customer's address \\ \hline
-    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tReceipt}} \\ \hline
-    receiptID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each receipt \\ \hline
-    customerID & INT & & FK & NOT NULL &  & The customer who made the purchase \\ \hline
-    receiptDate & DATE & & & &  & The date of the purchase \\ \hline
-    recTotal & DECIMAL(10,2) & $>=0$ & & NOT NULL &  & The total amount of the receipt \\ \hline
-    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tReceiptLine}} \\ \hline
-    receiptID & INT & $>0$ & PK, FK & NOT NULL &  & The receipt to which this line belongs \\ \hline
-    productID & INT & $>0$ & PK, FK & NOT NULL &  & The product sold \\ \hline
-    quantity & INT & $>0$ & & NOT NULL &  & The number of product sold \\ \hline
-    price & DECIMAL(10,2) & $>=0$ & & NOT NULL &  & The total price of the product(s) \\ \hline
-    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tProduct}} \\ \hline
-    productID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each product \\ \hline
-    pName & VARCHAR(50) & & & & & The name of the product \\ \hline
-    price & DECIMAL(10,2) & $>=0$ & & NOT NULL &  & The price of the product \\ \hline
-    size & VARCHAR(5) & & & & & The size of the product \\ \hline
-    unit & CHAR(5) & & & & & The unit of measurement for the product size \\ \hline
-    organic & CHAR(1) & & & & & Indicates whether the product is organic (y/n) \\ \hline
-    departmentID & INT & $>0$ & FK & NOT NULL &  & The department to which the product belongs \\ \hline
-    \multicolumn{7}{|l|}{\cellcolor{lightgray} \textbf{tDepartment}} \\ \hline
-    departmentID & INT & $>0$ & PK & NOT NULL & \makecell[l]{AUTO\\INCREMENT} & Unique identifier for each department \\ \hline
-    departmentName & VARCHAR(100) & & & & & The name of the department \\ \hline
+    & \textbf{EXAMPLE} \\ \hline
+    \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tCust}} \\ \hline
+    custID & & NOT NULL & \makecell[l]{AUTO\_INCREMENT} & 1 \\ \hline
+    fName & & & NULL & Customer \\ \hline
+    sName & & & NULL & McCustomerson \\ \hline
+    addressLine1 & & & NULL & Flat 9 \\ \hline
+    addressLine2 & & & NULL & 32 Hilbert Street \\ \hline
+    city & & & NULL & Brighton \\ \hline
+    county & & & NULL & Sussex \\ \hline
+    \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tReceipt}} \\ \hline
+    receiptID & & NOT NULL & \makecell[l]{AUTO\_INCREMENT} & 1 \\ \hline
+    customerID & & NOT NULL &  & 1 \\ \hline
+    receiptDate & & NOT NULL && 2026-10-01 \\ \hline
+    recTotal & & NOT NULL &  & $1.23$ \\ \hline
+    \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tReceiptLine}} \\ \hline
+    receiptID & & NOT NULL &  & 1 \\ \hline
+    productID & & NOT NULL &  & 1 \\ \hline
+    quantity & & NOT NULL &  & 1 \\ \hline
+    price & & NOT NULL &  & $1.23$ \\ \hline
+    \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tProduct}} \\ \hline
+    productID & & NOT NULL & \makecell[l]{AUTO\_INCREMENT} & 1 \\ \hline
+    pName & & & & onions \\ \hline
+    price & & NOT NULL &  & $1.23$ \\ \hline
+    size & & & & 4 \\ \hline
+    unit & & & & g \\ \hline
+    organic & & NOT NULL & & y \\ \hline
+    departmentID & & NOT NULL &  & 1 \\ \hline
+    \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tDepartment}} \\ \hline
+    departmentID & & NOT NULL & \makecell[l]{AUTO\_INCREMENT} & 1 \\ \hline
+    departmentName & & NOT NULL& & Food Cupboard \\ \hline
 \end{tabular}
 \end{landscape}
 
-
-\section{TASK TWO: Demonstrate That Database Can Meet Organisational Requirements}
+\section{TASK TWO: Demonstrate That Database Can Meet Organisational Requirements} \label{sec:task-two}
 
 \subsection{R1: Customers and Their Orders} \label{task-two-r1}
 
@@ -311,17 +346,10 @@ Find all customers and their orders, most recent first. [EXTEND] Find customers 
 orders in current dataset.
 \end{quotation}
 
-In order to get a list of customers and their orders, we'll need to join the two tables together:
-\begin{lstlisting}[language=SQL]
-SELECT * 
-FROM tCust c 
-INNER JOIN tReceipt r 
-ON c.custID = r.customerID;
-\end{lstlisting}
-
-That gives us customers and their orders,
-but it does not give us the most recent orders first. 
-To do that, we can add an \texttt{ORDER BY} clause to the query:
+In order to meet this requirement, we will need to join the \texttt{tCust} and 
+\texttt{tReceipt} tables to get all the data. 
+From there, we'll use an \texttt{ORDER BY} clause to sort the results by the 
+most recent orders first. Consider the following SQL query:
 
 \begin{lstlisting}[language=SQL]
 SELECT *
@@ -331,8 +359,15 @@ ON c.custID = r.customerID
 ORDER BY r.receiptDate DESC;
 \end{lstlisting}
 
-Finally... 
-We would like a list of customers who have no orders in the current dataset.
+% include a screenshot of the results of the query here
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1\textwidth]{screenshots/R1-01-customers-and-orders.png}
+    \caption{Results of the query to find all customers and their orders, most recent first.}
+    \label{fig:r1-01}
+\end{figure}
+
+We would also like a list of customers who have no orders in the current dataset.
 If a customer has no orders, then their customer ID will not be in the \texttt{customerID}
 column of the \texttt{tReceipt} table. We can use a subquery to find those customers:
 
@@ -355,11 +390,14 @@ average product price for all organic products to 2 decimal places.
 What is an organic product? 
 How do we know if a product is organic or not?
 The \texttt{tProduct} table has a column called \texttt{organic},
-but the description of the database provided with the assessment includes a comment
+and the description of the database provided with the assessment includes a comment
 indicating that organic products have "-org" appended to their product name.
 There are some pros and cons to these choices. 
-On one hand, appending the "-org" suffix to the product names makes it easy to distinguish between organic and non-organic products by name.
-On the other hand, this convention is not enforced by the database, so it is possible to have a product with "-org" appended to its name that is not actually organic, and vice versa.
+On one hand, appending the "-org" suffix to the product names makes it easy to 
+distinguish between organic and non-organic products by name.
+On the other hand, this convention is not enforced by the database, so it is 
+possible to have a product with "-org" appended to its name that is not 
+actually organic, and vice versa.
 
 What is the current distribution of values in the \texttt{organic} column? We can find out with 
 the following SQL query:
@@ -384,12 +422,6 @@ LIKE '%-org';
 
 This currently shows a count of 40 products. 
 From the \texttt{organic} column, I would have expected to see 42 products!
-
-There are two obvious possibilities for this discrepancy (and they are not guaranteed to be mutually exclusive):
-\begin{enumerate}
-    \item There are products that have the \texttt{organic} field set to \texttt{y} but do not have \texttt{-org} appended to their product name.
-    \item There are products that have \texttt{-org} appended to their product name but do not have their \texttt{organic} field set to \texttt{y}.
-\end{enumerate}
 
 Let's start by identifying products that have the \texttt{organic} field set to \texttt{y}, 
 but do not have \texttt{-org} appended to their product name. We can find those products 
@@ -1045,7 +1077,7 @@ R9: Create a simple front-end application that can be used to access your databa
 [EXTEND] Enable updates as well as reads via the app.
 \end{quotation}
 
-\section{TASK THREE: Explain Legal and Ethical Considerations} \label{task-three}
+\section{TASK THREE: Explain Legal and Ethical Considerations} \label{sec:task-three}
 
 \section{References and Errata}
 

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>MySQL SQLi Version</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+
+<body>   
+    <form action = "databaseSQLi.php" method="post" target="self">
+            <input type="radio" name="qry" value="sql020101" checked>R1: Customers and Their Orders<br>
+            <input type="radio" name="qry" value="sql020102" checked>R1: Customers with No Orders<br>
+            <input type="radio" name="qry" value="sql020201" checked>R2: Counts of Products by Organic Flag<br>
+            <input type="radio" name="qry" value="sql020202" checked>R2: Count of Products Named as Organic<br>
+            <input type="radio" name="qry" value="sql020203" checked>R2: Products with the Organic Flag and Missing the Organic Suffix<br>
+            <button type="submit" name="submit">Run SQL</button>
+            <p>Results open in new tab</p>
+    </form>
+</body> 
+</html>
