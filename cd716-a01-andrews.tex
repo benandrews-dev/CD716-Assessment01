@@ -359,7 +359,8 @@ ON c.custID = r.customerID
 ORDER BY r.receiptDate DESC;
 \end{lstlisting}
 
-% include a screenshot of the results of the query here
+The output of this query can be seen in figure \ref{fig:r1-01}.
+
 \begin{figure}[h]
     \centering
     \includegraphics[width=1\textwidth]{screenshots/R1-01-customers-and-orders.png}
@@ -380,6 +381,15 @@ NOT IN (
     FROM tReceipt
 );
 \end{lstlisting}
+
+The output of this query can be seen in figure \ref{fig:r1-02}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1\textwidth]{screenshots/R1-02-customers-with-no-orders.png}
+    \caption{Results of the query to find all customers with no orders.}
+    \label{fig:r1-02}
+\end{figure}
 
 \subsection{R2: Organic and Non-Organic Products} \label{task-two-r2}
 \begin{quotation}
@@ -427,85 +437,73 @@ Let's start by identifying products that have the \texttt{organic} field set to 
 but do not have \texttt{-org} appended to their product name. We can find those products 
 using the following SQL query:
 \begin{lstlisting}[language=SQL]
-SELECT p.pName
+SELECT p.pName, p.organic
 FROM tProduct p
 WHERE p.pName NOT LIKE '%-org'
 AND p.organic = 'y';
 \end{lstlisting}
 
+The output of this query can be seen in figure \ref{fig:r2-01}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1\textwidth]{screenshots/R2-01-products-with-names-lacking-org.png}
+    \caption{Results of the query to find all products with the organic flag set to 'y' but with names lacking the "-org" suffix.}
+    \label{fig:r2-01}
+\end{figure}
+
 This query shows that there are two products that have the \texttt{organic} field set to \texttt{y},
 but do not have \texttt{-org} appended to their product name: the products with \texttt{pName} values 
-of \texttt{peppers-mixed} and \texttt{onions-brown}. 
+of \texttt{peppers-mixed} and \texttt{onions-brown}. Let's get more information 
+about these items with the following SQL query:
+
+\begin{lstlisting}[language=SQL]
+SELECT * 
+FROM tProduct p
+WHERE p.pName LIKE 'peppers-mixed%'
+OR p.pName LIKE 'onions-brown%';
+\end{lstlisting}
+
+The output of this query can be seen in figure \ref{fig:r2-02}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1\textwidth]{screenshots/R2-02-onions-and-peppers-info-01.png}
+    \caption{Results of the query to find all products with names beginning with "peppers-mixed" or "onions-brown".}
+    \label{fig:r2-02}
+\end{figure}
 
 Now would be a good time to note that there is no guarantee that these products have
 unique values for their \texttt{pName} column!
-We can use the following query to get more information about these products:
+
+From the previous query, we can see that there are two updates that need to be made:
+\begin{itemize}
+    \item The product with \texttt{productID} 765 should have its \texttt{organic} field set to \texttt{n}.
+    \item The product with \texttt{productID} 766 should have "-org" appended to its \texttt{pName} value.
+\end{itemize}
+We can accomplish these updates with the following SQL statements:
 \begin{lstlisting}[language=SQL]
-SELECT * 
-FROM tProduct p
-WHERE p.pName 
-IN ('onions-brown', 'peppers-mixed');
+UPDATE tProduct p SET p.organic='n' WHERE p.productID=765;
+UPDATE tProduct p SET p.pName='onions-brown-org' WHERE p.productID=766;
 \end{lstlisting}
 
-Let's deal with the onions first...
-There are TWO products with the \texttt{pName} value of \texttt{onions-brown}.
-One of them has the \texttt{organic} field set to \texttt{y} and the other has it set to \texttt{n}.
-In order for the database to be consistent with its design notes, we should update the organic product's
-\texttt{pName} value to \texttt{onions-brown-org}. We can do that with the following SQL query:
-\begin{lstlisting}[language=SQL]
-UPDATE tProduct p
-SET p.pName = 'onions-brown-org'
-WHERE p.pName = 'onions-brown' 
-AND p.organic = 'y';
-\end{lstlisting}
+After these updates, the output of the query to find all products with names 
+beginning with "peppers-mixed" or "onions-brown" is much more sensible as is shown in figure \ref{fig:r2-03}.
 
-NOTE: It could be argued that we should be using the \texttt{productID} column to identify the product to update, but I am 
-using the combination of \texttt{pName} and \texttt{organic} to identify the product for the clarity of the demonstration. 
-This is NOT the best practice in general.
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1\textwidth]{screenshots/R2-03-onions-and-peppers-info-02.png}
+    \caption{Results of the query to find all products with names beginning with "peppers-mixed" or "onions-brown" AFTER the updates.}
+    \label{fig:r2-03}
+\end{figure}
 
-Moving on to the peppers... Let's take another look at the database to see if there are any other 
-products with a \texttt{pName} beginning with \texttt{peppers-mixed}:
-\begin{lstlisting}[language=SQL]
-SELECT * 
-FROM tProduct p
-WHERE p.pName 
-LIKE 'peppers-mixed%';
-\end{lstlisting}
-
-There are two products with \texttt{pName} values beginning with \texttt{peppers-mixed}.
-Both of them have the \texttt{organic} column set to \texttt{y}, but only one of them 
-has \texttt{-org} appended to its product name.
-I think it would be reasonable to update the \texttt{organic} field of the product with 
-the \texttt{pName} value of \texttt{peppers-mixed} so that it is consistent with the \texttt{pName}.
-We can do that with the following SQL query:
-\begin{lstlisting}[language=SQL]
-UPDATE tProduct p
-SET p.organic = 'n'
-WHERE p.pName = 'peppers-mixed';
-\end{lstlisting}
-
-Let's make sure everything is consistent before we move on.
-We can check on our brown onions and mixed peppers with the following SQL query:
-\begin{lstlisting}[language=SQL]
-SELECT * 
-FROM tProduct p
-WHERE p.pName 
-IN (
-    'onions-brown', 'onions-brown-org',
-    'peppers-mixed', 'peppers-mixed-org'
-);
-\end{lstlisting}
-That looks good to me! Organic and non-organic products are now consistent with the design notes.
-
-Running our original queries to count the number of products with the \texttt{organic} column set to \texttt{y} 
-and the number of products with \texttt{-org} appended to their product name, 
-we now see that there are 41 products in each case.
-
-TODO: Average product price for all organic products to 2 decimal places.
+Finding the average price of all organic products is straightforward with the following SQL query:
 
 \begin{lstlisting}[language=SQL]
 SELECT ROUND(AVG(p.price),2) FROM tProduct p WHERE p.organic='y';
 \end{lstlisting}
+
+Running this query shows that the average price of all organic products is currently $4.78$.
 
 \subsection{R3: Amending the Database} \label{task-two-r3}
 
