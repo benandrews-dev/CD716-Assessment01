@@ -6,26 +6,84 @@ echo     "<html><head><link rel='stylesheet' href='style.css'></head><body>";
 if (isset($_POST['submit'])) {
     
     //show the html page again    
-    if ($_POST['qry']=='sql020101'){
-        $sql020101="SELECT *
-            FROM tCust c
-            INNER JOIN tReceipt r
-            ON c.custID = r.customerID
-            ORDER BY r.receiptDate DESC;";
-        runSQL($sql020101);
-    } else if ($_POST['qry']=='sql020102'){
-        $sql020102="SELECT * 
-            FROM tCust
-            WHERE custID 
-            NOT IN (
-                SELECT customerID 
-                FROM tReceipt
-            );";
-        runSQL($sql020102);
+    if ($_POST['qry']=='all customers'){
+        $sql="SELECT * FROM tCust;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='all receipts'){
+        $sql="SELECT * FROM tReceipt;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='all products'){
+        $sql="SELECT * FROM tProduct;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='all receipt lines'){
+        $sql="SELECT * FROM tRecLine;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='all departments'){
+        $sql="SELECT * FROM tDepartment;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='all receipts for a customer'){
+        $custID = $_POST['custID'];
+        $sql="SELECT * FROM tReceipt r WHERE r.customerID = $custID ORDER BY r.receiptDate DESC;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='purchase history for a customer'){
+        $custID = $_POST['custID2'];
+        $sql="SELECT
+            r.receiptDate
+            , p.pName
+            , rl.qty
+            , rl.lineTotal
+        FROM tCust c 
+        INNER JOIN tReceipt r 
+        ON r.customerID = c.custID
+        INNER JOIN tRecLine rl 
+        ON rl.receiptID = r.receiptID
+        INNER JOIN tProduct p 
+        ON rl.productID = p.productID
+        WHERE c.custID = $custID
+        ORDER BY r.receiptDate DESC;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='show details for a receipt'){
+        $receiptID = $_POST['receiptID'];
+        $sql="SELECT
+                r.receiptDate
+                , c.custID
+                , rl.productID
+                , p.pName
+                , p.size
+                , p.unit
+                , rl.qty
+                , rl.lineTotal
+            FROM tCust c 
+            INNER JOIN tReceipt r 
+            ON r.customerID = c.custID
+            INNER JOIN tRecLine rl 
+            ON rl.receiptID = r.receiptID
+            INNER JOIN tProduct p 
+            ON rl.productID = p.productID
+            WHERE r.receiptID = $receiptID ;";
+        runSQL($sql);
+    } else if ($_POST['qry']=='update item quantity'){
+        echo "Not implemented yet";
+        echo "<br/>";
+    } else {
+        echo "No query selected";
     }
 
-    //show the html page again
-    runSQL($_POST['qry']);    
+    if (0) {
+        $receiptID = $_POST['receiptID2'];
+        $productName = $_POST['productName'];
+        $newQty = $_POST['newQty'];
+        $sql="UPDATE tRecLine rl 
+            SET rl.qty = $newQty
+            WHERE rl.receiptID = $receiptID
+            AND rl.productID IN (
+                SELECT p.productID FROM tProduct p 
+                WHERE p.pName = '$productName'
+            );";
+        echo "<br/>SQL Text: $sql";
+        echo "<br/>";
+        runSQL($sql);
+    }
 }        
 
 function runSQL($txt){
