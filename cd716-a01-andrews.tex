@@ -13,7 +13,7 @@ Database Design and Usage}
 
 This document is a technical report on the design and usage of a database for 
 Southdowns Supermarket presented to satisfy the requirements of an assessment 
-for CD716 Data Analytics for Business Decision-Making module.
+for the module CD716: Data Analytics for Business Decision-Making.
 
 In section \ref{sec:task-one}, we will describe some improvements to the 
 database design.
@@ -50,20 +50,20 @@ using some examples I found on a post on StackExchange.\cite{erd-tex-stackexchan
 
 The full source code for this document is available on GitHub at 
 \url{https://github.com/benandrews-dev/CD716-Assessment01/tree/main}.
-The repository is currently private, but I will make it public after the 
-assessment submission deadline.
+(The repository is currently private, but I will make it public after the 
+assessment submission deadline.)
 
 \section{TASK ONE: Improved Database Design} \label{sec:task-one}
 
 I started by populating a database using the DDL provided as part of the 
-assessment. \ref{sec:starter-ddl}
-From there, I will make incremental improvements and take note of any 
-difficulties I encounter along the way.
+assessment.
+From there, I made incremental improvements and took note of any 
+difficulties I encountered along the way.
 
 \subsection{Primary Keys}
 Primary keys should be used to uniquely identify records in a table.
 Let's assign primary keys to the tables in the database...
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tCust ADD CONSTRAINT PRIMARY KEY (custID);
 ALTER TABLE tProduct ADD CONSTRAINT PRIMARY KEY (productID);
 ALTER TABLE tReceipt ADD CONSTRAINT PRIMARY KEY (receiptID);
@@ -76,7 +76,7 @@ No user should be creating/assigning these ID values for any of the tables.
 It is a good practice to have the database automatically assign these values 
 when new records are created.
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tCust MODIFY custID INT AUTO_INCREMENT;
 ALTER TABLE tProduct MODIFY productID INT AUTO_INCREMENT;
 ALTER TABLE tReceipt MODIFY receiptID INT AUTO_INCREMENT;
@@ -89,7 +89,7 @@ default value of \texttt{CURRDATE()} to the \texttt{receiptDate} column of the
 \texttt{tReceipt} table so that it is automatically populated with the current 
 date when a new receipt is created without a specified date.
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tReceipt MODIFY receiptDate DATE NOT NULL DEFAULT CURDATE();
 \end{lstlisting}
 
@@ -112,12 +112,12 @@ the \texttt{qty} column and the \texttt{price} column of the associated element
 in the \texttt{tProduct} table.
 Let's start by making sure that the \texttt{price} column of the 
 \texttt{tProduct} table is not \texttt{NULL} for any products in the database.
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tProduct MODIFY price DECIMAL(10,2) NOT NULL;
 \end{lstlisting}
 
 While we are here, let's also make sure that some other columns are not nullable.
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tReceipt MODIFY recTotal DECIMAL(10,2) NOT NULL DEFAULT 0.00;
 ALTER TABLE tRecLine MODIFY lineTotal DECIMAL(10,2) NOT NULL DEFAULT 0.00;
 ALTER TABLE tRecLine MODIFY qty INT NOT NULL DEFAULT 0;
@@ -132,7 +132,7 @@ database triggers.
 There is currently no way to track products by department.
 We should add a \texttt{tDepartments} table and assign products
 to the appropriate department.
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 CREATE TABLE tDepartment (
   deptID int AUTO_INCREMENT PRIMARY KEY,
   deptName varchar(50)
@@ -142,7 +142,7 @@ CREATE TABLE tDepartment (
 Adding a \texttt{departmentID} column to the \texttt{tProduct} table will 
 allow us to associate products with departments.
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tProduct ADD COLUMN departmentID INT;
 \end{lstlisting}
 
@@ -155,7 +155,7 @@ we start assigning products to their appropriate departments.
 As we assign products to their appropriate departments, we can iterate through
 the products until there are no products left in the "UNASSIGNED" department.
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 INSERT INTO tDepartment (deptID, deptName) VALUES (-1, 'UNASSIGNED');
 UPDATE tProduct p 
 SET p.departmentID = 
@@ -211,7 +211,7 @@ UPDATE tProduct p
 
 We can check to make sure that we have assigned all products to departments 
 with the following SQL query:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT * FROM tProduct p WHERE p.departmentID = 
 	(SELECT d.deptID from tDepartment d WHERE d.deptName = 'UNASSIGNED');
 \end{lstlisting}
@@ -366,7 +366,7 @@ In order to meet this requirement, we will need to join the \texttt{tCust} and
 From there, we'll use an \texttt{ORDER BY} clause to sort the results by the 
 most recent orders first. Consider the following SQL query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT *
 FROM tCust c
 INNER JOIN tReceipt r
@@ -387,7 +387,7 @@ We would also like a list of customers who have no orders in the current dataset
 If a customer has no orders, then their customer ID will not be in the \texttt{customerID}
 column of the \texttt{tReceipt} table. We can use a subquery to find those customers:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT * 
 FROM tCust
 WHERE custID 
@@ -428,19 +428,19 @@ actually organic, and vice versa.
 
 What is the current distribution of values in the \texttt{organic} column? We can find out with 
 the following SQL query:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT p.organic, COUNT(*)
 FROM tProduct p
 GROUP BY p.organic;
 \end{lstlisting}
 
-There are currently 45 products with the \texttt{organic} column set to \texttt{n} and 
-42 products with the \texttt{organic} column set to \texttt{y}.
+There are currently 45 products with the \texttt{organic} column set to "n" and 
+42 products with the \texttt{organic} column set to "y".
 
-We can get a count of the products with product names that end with \texttt{-org} 
+We can get a count of the products with product names that end with "-org" 
 using the following SQL query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT COUNT(*)
 FROM tProduct p
 WHERE p.pName
@@ -450,10 +450,10 @@ LIKE '%-org';
 This currently shows a count of 40 products. 
 From the \texttt{organic} column, I would have expected to see 42 products!
 
-Let's start by identifying products that have the \texttt{organic} field set to \texttt{y}, 
-but do not have \texttt{-org} appended to their product name. We can find those products 
+Let's start by identifying products that have the \texttt{organic} field set to "y", 
+but do not have "-org" appended to their product name. We can find those products 
 using the following SQL query:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT p.pName, p.organic
 FROM tProduct p
 WHERE p.pName NOT LIKE '%-org'
@@ -465,16 +465,16 @@ The output of this query can be seen in figure \ref{fig:r2-01}.
 \begin{figure}[ht]
     \centering
     \includegraphics[width=0.8\textwidth]{screenshots/R2-01-products-with-names-lacking-org.png}
-    \caption{Results of the query to find all products with the organic flag set to 'y' but with names lacking the "-org" suffix.}
+    \caption{Results of the query to find all products with the organic flag set to "y" but with names lacking the "-org" suffix.}
     \label{fig:r2-01}
 \end{figure}
 
 This query shows that there are two products that have the \texttt{organic} field set to \texttt{y},
-but do not have \texttt{-org} appended to their product name: the products with \texttt{pName} values 
-of \texttt{peppers-mixed} and \texttt{onions-brown}. Let's get more information 
+but do not have "-org" appended to their product name: the products with \texttt{pName} values 
+of "peppers-mixed" and "onions-brown". Let's get more information 
 about these items with the following SQL query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT * 
 FROM tProduct p
 WHERE p.pName LIKE 'peppers-mixed%'
@@ -495,11 +495,11 @@ unique values for their \texttt{pName} column!
 
 From the previous query, we can see that there are two updates that need to be made:
 \begin{itemize}
-    \item The product with \texttt{productID} 765 should have its \texttt{organic} field set to \texttt{n}.
+    \item The product with \texttt{productID} 765 should have its \texttt{organic} field set to "n".
     \item The product with \texttt{productID} 766 should have "-org" appended to its \texttt{pName} value.
 \end{itemize}
 We can accomplish these updates with the following SQL statements:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 UPDATE tProduct p SET p.organic='n' WHERE p.productID=765;
 UPDATE tProduct p SET p.pName='onions-brown-org' WHERE p.productID=766;
 \end{lstlisting}
@@ -516,7 +516,7 @@ beginning with "peppers-mixed" or "onions-brown" is much more sensible as is sho
 
 Finding the average price of all organic products is straightforward with the following SQL query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT ROUND(AVG(p.price),2) FROM tProduct p WHERE p.organic='y';
 \end{lstlisting}
 
@@ -539,13 +539,13 @@ linked tables by adding foreign key constraints.
 
 The \texttt{customerID} column of the \texttt{tReceipt} table should be a foreign key 
 that references the \texttt{custID} column of the \texttt{tCust} table.
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tReceipt ADD CONSTRAINT fk_tReceipt_custID FOREIGN KEY (customerID) REFERENCES tCust(custID);
 \end{lstlisting}
 NOTE: This is going to come up again when we talk about how to deal with removing customers from the database.
 
 Receipt lines should be associated with receipts and products that are already in the database.
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_receiptID FOREIGN KEY (receiptID) REFERENCES tReceipt(receiptID);
 ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_productID FOREIGN KEY (productID) REFERENCES tProduct(productID);
 \end{lstlisting}
@@ -563,7 +563,7 @@ bought any of 10 most popular products (show each customer only once).
 \end{quotation}
 
 Product IDs and total quantities sold can be found with the following SQL query:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
     rl.productID
     , SUM(rl.qty)
@@ -575,7 +575,7 @@ ORDER BY SUM(rl.qty) DESC;
 That's a good start. From there, we can add the sales values and join the 
 \texttt{tProduct} table to get the product names:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
 	p.pName AS 'Product Name'
     , SUM(rl.qty) AS 'Quantity'
@@ -599,7 +599,7 @@ The output of this query can be seen in figure \ref{fig:r4-01}.
 This satisfies the first part of the requirement. 
 For the second part\dots 
 Let's start by getting the product IDs and product names of the 10 most popular products:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
     rl.productID
     , p.pName
@@ -627,7 +627,7 @@ We need to find receipt lines for each of the "top ten" products (by \texttt{pro
 We need to find the receipts that include each of those receipt lines.
 Finally, we need to find the customers implicated in those receipts.
 We can do that with the following SQL query:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT DISTINCT r.customerID
 FROM tReceipt r
 INNER JOIN tRecLine rl 
@@ -657,7 +657,7 @@ The output of this query can be seen in figure \ref{fig:r4-03}.
 Finally, we can use the results of the previous query to get information about 
 the customers we're interested in using the following query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT
 	c.*
 FROM tCust c 
@@ -705,7 +705,7 @@ tables won't include customers who have not made any purchases.
 We need to use a \texttt{LEFT JOIN} instead of an \texttt{INNER JOIN} so that 
 we can include customers who have not made any purchases.
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
     SUM(r.recTotal) AS total_spend
     , c.*
@@ -719,7 +719,7 @@ ORDER BY c.custID ASC;
 This leaves some customers with a \texttt{NULL} value for their \texttt{total\_spend}.
 We can use the \texttt{COALESCE()} function to replace those \texttt{NULL} values with a zeroes. 
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
     COALESCE(SUM(r.recTotal),0) AS total_spend
     , c.*
@@ -741,7 +741,7 @@ A sample of the output of this query can be seen in figure \ref{fig:r5-01}.
 
 Wrapping that \texttt{SELECT} statement in a \texttt{CREATE VIEW} statement gives us the view we need:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 CREATE VIEW vSpend AS
 SELECT 
     COALESCE(SUM(r.recTotal),0) AS total_spend
@@ -756,7 +756,7 @@ ORDER BY c.custID ASC;
 We can use the basic idea from the previous query to create a view that shows 
 quartile rankings for all customers based on their total spending.
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
     COALESCE(SUM(r.recTotal),0) AS total_spend
     , NTILE(4) OVER w AS 'Quartile Number'
@@ -771,7 +771,7 @@ WINDOW w AS (ORDER BY COALESCE(SUM(r.recTotal),0) ASC);
 From there, all we need is a \texttt{CONCAT()} call to turn the quartile 
 number into a string that we can use for the quartile ranking:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
     COALESCE(SUM(r.recTotal),0) AS total_spend
     , CONCAT('Q', NTILE(4) OVER w) AS 'Quartile'
@@ -829,7 +829,7 @@ will be useful for the organisation.
 Let's start by finding a customer that we can use to test the stored procedure.
 Consider the following SQL query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT r.customerID, COUNT(*) FROM tReceipt r 
 WHERE TIMESTAMPDIFF(year, r.receiptDate, CURRENT_DATE()) < 1
 GROUP BY r.customerID;
@@ -848,7 +848,7 @@ From this output we can see that the custemer with the ID of 12 has 3 receipts
 in the last year.
 Let's learn a little more about these receipts through the following query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
 	r.customerID
     , r.receiptDate
@@ -868,7 +868,7 @@ purchased several items multiple times throughout the last year.
 Let's use the following SQL query to get more information about some of these 
 items:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
 	r.customerID
     , r.receiptDate
@@ -898,7 +898,7 @@ purchased 28 of product 708 for a total of \pounds 56.00
 and 26 of product 711 for a total of \pounds 39.00.
 We can use this information to check the output of the next query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
 	r.customerID
     , rl.productID
@@ -926,7 +926,7 @@ expectations.
 Since this query is doing what we expect it to do, we can use it as the basis 
 for our stored procedure.
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 DELIMITER $$
 CREATE PROCEDURE prPurchaseHistory (IN p_custID INT)
 BEGIN
@@ -947,7 +947,7 @@ DELIMITER ;
 We can run the stored procedure for the customer with the ID of 12 with the 
 following SQL statement:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 CALL prPurchaseHistory (12);
 \end{lstlisting}
 
@@ -968,7 +968,7 @@ Running the stored procedure with an input parameter of 1 gives us no output
 because Jane has not made any purchases in the last year.
 
 Let's look at the dates of Jane's receipts to see if that is the case:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
 	c.custID 
     , r.receiptDate
@@ -989,7 +989,7 @@ Now would be a good time to demonstrate the usefulness of the
 We can start by adding up all of the sales for each 
 department with the following SQL query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT 
 	d.deptName AS 'Department Name'
     , SUM(rl.lineTotal) AS 'Total Revenue'
@@ -1007,7 +1007,7 @@ Including the receipt information in the previous query allows us to filter the
 results by date in our following queries. With that in mind, we can choose dates
 to help us with the testing. Consider the following SQL query:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 SELECT
 	r.receiptDate
     , d.deptName AS 'Department Name'
@@ -1037,7 +1037,7 @@ These were two very quiet days for the chain! The Dairy department had \pounds
 6.60 in sales, and the Bath and Body department had \pounds 4.00 in sales. We
 should be able to confirm these values with our stored procedure. 
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 DELIMITER $$
 CREATE PROCEDURE prDepartmentSales(IN p_start_date DATE, IN p_end_date DATE)
 BEGIN
@@ -1058,7 +1058,7 @@ DELIMITER ;
 \end{lstlisting}
 
 Let's check the output using the same date range as before:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 CALL prDepartmentSales('2026-09-27', '2026-09-28');
 \end{lstlisting}
 
@@ -1086,7 +1086,7 @@ your choice and explain how it will be useful for the organisation.
 
 Let's add a trigger to automatically populate the \texttt{lineTotal} column 
 when a new record is inserted into the \texttt{tRecLine} table:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 DELIMITER $$
 CREATE TRIGGER trRecLineTotal
     BEFORE INSERT ON tRecLine
@@ -1100,7 +1100,7 @@ DELIMITER ;
 \end{lstlisting}
 
 Let's test the trigger by inserting some new records:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 INSERT INTO tCust (fName) VALUES ('Testy'); %custID=402
 INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71951
 INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71951, 708, 4);
@@ -1119,7 +1119,7 @@ The output of the last query is shown in figure \ref{fig:r8-01}.
 This is working as designed! Let's remove the test data in the \texttt{tRecLine}
 table so that we can use it again in a moment\dots
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 DELETE FROM tRecLine WHERE receiptID = 71951;
 \end{lstlisting}
 
@@ -1127,7 +1127,7 @@ It would be nice if the \texttt{recTotal} column in the
 \texttt{tReceipt} table to be automatically updated whenever a new receipt 
 line is added to the \texttt{tRecLine} table. Consider the following trigger:
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 DELIMITER $$
 CREATE TRIGGER rl_insert_to_r_total
 BEFORE INSERT ON tRecLine
@@ -1142,7 +1142,7 @@ DELIMITER ;
 
 Putting this trigger into action, we can insert a new receipt line and then 
 check the value of the \texttt{recTotal} column in the \texttt{tReceipt} table:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71952
 SELECT * FROM tReceipt WHERE customerID=402;
 INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71952, 708, 4);
@@ -1165,7 +1165,7 @@ These triggers are just the beginning.
 This idea won't be completely fleshed out until we add triggers to handle 
 updates and deletes to the \texttt{tRecLine} table\dots
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 DELIMITER $$
 CREATE TRIGGER rl_delete_to_r_total
 BEFORE DELETE ON tRecLine
@@ -1179,7 +1179,7 @@ DELIMITER ;
 \end{lstlisting}
 
 Demonstrating the delete trigger\dots 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71953
 SELECT * FROM tReceipt WHERE customerID=402;
 INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71953, 708, 4);
@@ -1200,7 +1200,7 @@ final select statement against the receipt) is shown in figure \ref{fig:r8-03}.
 
 The update triggers are a little more complicated\dots 
 
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 DELIMITER $$
 CREATE TRIGGER rl_update_to_rl_total
 BEFORE UPDATE ON tRecLine
@@ -1223,7 +1223,7 @@ DELIMITER ;
 \end{lstlisting}
 
 Consider the following SQL statements to demonstrate the update triggers:
-\begin{lstlisting}[language=SQL]
+\begin{lstlisting}[language=SQL,frame=single]
 INSERT INTO tReceipt (customerID) VALUES (402); %receiptID=71954
 SELECT * FROM tReceipt WHERE customerID=402;
 INSERT INTO tRecLine (receiptID, productID, qty) VALUES (71954, 708, 4);
@@ -1367,6 +1367,55 @@ purchasing habits, and the performance of its departments.
     Data Protection Act 2018: Chapter 12, Available at: \url{https://www.legislation.gov.uk/ukpga/2018/12/contents/enacted} (Accessed: 14 December 2026).
 \end{thebibliography}
 
+\appendix
+
+\newpage 
+
+\section{AI Usage}
+
+This assessment was completed with the assistance of GitHub Copilot running
+in VS Code. I am sharing my chat logs as screenshots.
+
+\subsection{Using LaTeX in VSCode}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/Copilot-01-01.png}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/Copilot-01-02.png}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/Copilot-01-03.png}
+\end{figure}
+
+\newpage 
+
+\subsection{Removing extra spaces in lstlisting}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/Copilot-02-01.png}
+\end{figure}
+
+\newpage 
+
+\subsection{LaTeX error messages explanation}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/Copilot-03-01.png}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/Copilot-03-02.png}
+\end{figure}
+
+\newpage 
+
 \section{Code Listings}
 
 \subsection{\texttt{index.html}}
@@ -1376,9 +1425,5 @@ purchasing habits, and the performance of its departments.
 \subsection{\texttt{databaseSQLi.php}}
 \lstset{language=PHP}
 \lstinputlisting{front-end/databaseSQLi.php}
-
-\subsection{Starter DDL}\label{sec:starter-ddl}
-\lstset{language=SQL}
-\lstinputlisting{SDS-StarterSQL-Student.txt}
 
 \end{document}
