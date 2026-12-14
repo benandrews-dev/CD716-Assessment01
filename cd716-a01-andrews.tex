@@ -1,9 +1,19 @@
 \documentclass{article}
 \usepackage{benstyle}
 
+\title{CD716 Assessment 01: Technical Report on Southdowns Supermarket 
+Database Design and Usage}
+\date{14 December 2026}
+\author{Ben Andrews \\ Student, MSc Data Analytics, University of Brighton}
+
 \begin{document}
+\maketitle
 
 \section{Introduction}
+
+This document is a technical report on the design and usage of a database for 
+Southdowns Supermarket presented to satisfy the requirements of an assessment 
+for CD716 Data Analytics for Business Decision-Making module.
 
 In section \ref{sec:task-one}, we will describe some improvements to the 
 database design.
@@ -20,25 +30,38 @@ as we demonstrate that the database can meet the organisational requirements.
 
 \subsection{On MySQL}
 
-I have chosen to use MySQL for this assessment.
+I have chosen to use MySQL hosted by Brighton University for this assessment.
 Not all of the SQL statements provided in the assessment specification are 
 compatible with other database systems.
 Because I stuck with one implementation of SQL, I was able to focus on the 
 requirements of the assessment rather than the differences between SQL dialects.
 At the end of the day, I'm happy that I was able to spend a lot of quality 
-time with the MySQL manual.
-\footnote{\url{https://dev.mysql.com/doc/refman/9.7/en/sql-statements.html}}
+time with the MySQL manual. \cite{mysql-manual}
 
+\subsection{On \LaTeX}
+
+I have chosen to write this document in \LaTeX. I always find using \LaTeX to be 
+challenging and rewarding. This assessment has been no exception.
+I made liberal use of the \texttt{listings} package to include SQL code in this 
+document. \cite{latex-listings}
+
+I also made use of the \texttt{tikz} package to create an entity relationship diagram
+using some examples I found on a post on StackExchange.\cite{erd-tex-stackexchange} 
+
+The full source code for this document is available on GitHub at 
+\url{https://github.com/benandrews-dev/CD716-Assessment01/tree/main}.
+The repository is currently private, but I will make it public after the 
+assessment submission deadline.
 
 \section{TASK ONE: Improved Database Design} \label{sec:task-one}
 
-I'm going to start by populating a database using the provided SQL script. 
+I started by populating a database using the DDL provided as part of the 
+assessment. \ref{sec:starter-ddl}
 From there, I will make incremental improvements and take note of any 
 difficulties I encounter along the way.
 
 \subsection{Primary Keys}
 Primary keys should be used to uniquely identify records in a table.
-\footnote{See \ref{sec:ref-sql-primary-keys} for more information about primary keys.}
 Let's assign primary keys to the tables in the database...
 \begin{lstlisting}[language=SQL]
 ALTER TABLE tCust ADD CONSTRAINT PRIMARY KEY (custID);
@@ -49,10 +72,9 @@ ALTER TABLE tRecLine ADD CONSTRAINT PRIMARY KEY (receiptID, productID);
 
 \subsection{Auto-Incrementing Primary Keys}
 
-Unless a primary key is also serving as a foreign key in another table, 
-it should be set to auto-increment so that it is automatically generated when 
-new records are added to the database.
-No user should be creating/assigning these values.
+No user should be creating/assigning these ID values for any of the tables.
+It is a good practice to have the database automatically assign these values 
+when new records are created.
 
 \begin{lstlisting}[language=SQL]
 ALTER TABLE tCust MODIFY custID INT AUTO_INCREMENT;
@@ -244,7 +266,7 @@ indicated with \texttt{\textcolor{red}{(FK)}}.
     \draw[one to omany] (customer.south) -- node[right]{\footnotesize\texttt{has}} (receipt.north);
     \draw[one to omany] (receipt.east) -- node[above]{\footnotesize\texttt{is composed of}} (receiptline.west);
     \draw[one to one] (receiptline.south) -- node[right]{\footnotesize\texttt{sold}} (product.north);
-    \draw[one to one] (product.west) -- node[above]{\footnotesize\texttt{has}} (department.east);
+    \draw[one to omany] (department.east) -- node[above]{\footnotesize\texttt{stocks}} (product.west);
 \end{tikzpicture}
 \end{center}        
 
@@ -308,16 +330,16 @@ indicated with \texttt{\textcolor{red}{(FK)}}.
     receiptID & & NOT NULL & \makecell[l]{AUTO\_INCREMENT} & 1 \\ \hline
     customerID & & NOT NULL &  & 1 \\ \hline
     receiptDate & & NOT NULL & \texttt{CURDATE()} & 2026-10-01 \\ \hline
-    recTotal & & NOT NULL &  & $1.23$ \\ \hline
+    recTotal & & NOT NULL & 0.00 & $1.23$ \\ \hline
     \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tReceiptLine}} \\ \hline
     receiptID & & NOT NULL &  & 1 \\ \hline
     productID & & NOT NULL &  & 1 \\ \hline
     quantity & & NOT NULL &  & 1 \\ \hline
-    price & & NOT NULL &  & $1.23$ \\ \hline
+    price & & NOT NULL & 0.00 & $1.23$ \\ \hline
     \multicolumn{5}{|l|}{\cellcolor{lightgray} \textbf{tProduct}} \\ \hline
     productID & & NOT NULL & \makecell[l]{AUTO\_INCREMENT} & 1 \\ \hline
     pName & & & & onions \\ \hline
-    price & & NOT NULL &  & $1.23$ \\ \hline
+    price & & NOT NULL & 0.00 & $1.23$ \\ \hline
     size & & & & 4 \\ \hline
     unit & & & & g \\ \hline
     organic & & NOT NULL & & y \\ \hline
@@ -327,6 +349,8 @@ indicated with \texttt{\textcolor{red}{(FK)}}.
     departmentName & & NOT NULL& & Food Cupboard \\ \hline
 \end{tabular}
 \end{landscape}
+
+\newpage
 
 \section{TASK TWO: Demonstrate That Database Can Meet Organisational Requirements} \label{sec:task-two}
 
@@ -381,6 +405,8 @@ The output of this query can be seen in figure \ref{fig:r1-02}.
     \caption{Results of the query to find all customers with no orders.}
     \label{fig:r1-02}
 \end{figure}
+
+\newpage
 
 \subsection{R2: Organic and Non-Organic Products} \label{task-two-r2}
 \begin{quotation}
@@ -497,6 +523,7 @@ SELECT ROUND(AVG(p.price),2) FROM tProduct p WHERE p.organic='y';
 Running this query shows that the average price of all organic products is currently $4.78$.
 
 \newpage
+
 \subsection{R3: Amending the Database} \label{task-two-r3}
 
 \begin{quotation}
@@ -524,6 +551,8 @@ ALTER TABLE tRecLine ADD CONSTRAINT fk_tRecLine_productID FOREIGN KEY (productID
 \end{lstlisting}
 
 NOTE: We've already added a foreign key constraint to the \texttt{departmentID} column of the \texttt{tProduct} table.
+
+\newpage
 
 \subsection{R4: On Products and their Popularity} \label{task-two-r4}
 
@@ -594,8 +623,6 @@ The output of this query can be seen in figure \ref{fig:r4-02}.
 
 The "path" from the top ten most commonly sold products to the customers
 who bought them is a bit convoluted. 
-\footnote{I definitely had to do some research for this section. 
-See \ref{sec:ref-sql-joins} for more information.}
 We need to find receipt lines for each of the "top ten" products (by \texttt{productID}).
 We need to find the receipts that include each of those receipt lines.
 Finally, we need to find the customers implicated in those receipts.
@@ -662,6 +689,8 @@ The output of this query can be seen in figure \ref{fig:r4-04}.
     \label{fig:r4-04}
 \end{figure}
 
+\newpage
+
 \subsection{R5: A View to a Spend} \label{task-two-r5}
 
 \begin{quotation}
@@ -675,7 +704,6 @@ Doing an \texttt{INNER JOIN} between the \texttt{tCust} and \texttt{tReceipt}
 tables won't include customers who have not made any purchases.
 We need to use a \texttt{LEFT JOIN} instead of an \texttt{INNER JOIN} so that 
 we can include customers who have not made any purchases.
-\footnote{See \ref{sec:ref-sql-left-join} for more information.}
 
 \begin{lstlisting}[language=SQL]
 SELECT 
@@ -685,13 +713,11 @@ FROM tCust c
 LEFT JOIN tReceipt r 
 ON c.custID = r.customerID
 GROUP BY r.customerID
-ORDER BY c.custID ASC
-;
+ORDER BY c.custID ASC;
 \end{lstlisting}
 
 This leaves some customers with a \texttt{NULL} value for their \texttt{total\_spend}.
 We can use the \texttt{COALESCE()} function to replace those \texttt{NULL} values with a zeroes. 
-\footnote{See \ref{sec:ref-sql-coalesce} for more information.}
 
 \begin{lstlisting}[language=SQL]
 SELECT 
@@ -766,6 +792,8 @@ A sample of the output of this query can be seen in figure \ref{fig:r5-02}.
     \label{fig:r5-02}
 \end{figure}
 
+\newpage 
+
 \subsection{R6: Amendments and Queries to Benefit the Organization} \label{task-two-r6}
 
 \begin{quotation}
@@ -784,6 +812,8 @@ We have already made a number of amendments to the database, including:
 In the coming sections, we will add triggers to the database to compute
 fields that should be computed automatically (the total cost of a receipt line 
 and the total cost of a receipt).
+
+\newpage 
 
 \subsection{R7: Stored Procedures} \label{task-two-r7}
 
@@ -1044,6 +1074,8 @@ The output of this query is shown in figure \ref{fig:r7-06}.
 We can use the \texttt{prDepartmentSales} stored procedure build monthly and
 weekly sales reports for each department.
 
+\newpage 
+
 \subsection{R8: Triggers} \label{sec:task-two-r8}
 
 \begin{quotation}
@@ -1222,6 +1254,8 @@ and the state of the receipt after the update is shown in figure \ref{fig:r8-05}
     \label{fig:r8-05}
 \end{figure}
 
+\newpage 
+
 \subsection{R9: Front-End Application} \label{task-two-r9}
 
 \begin{quotation}
@@ -1229,23 +1263,52 @@ R9: Create a simple front-end application that can be used to access your databa
 [EXTEND] Enable updates as well as reads via the app.
 \end{quotation}
 
-I have created a simple front-end application to demonstrate the functionality 
+I wrote a simple front-end application to demonstrate the functionality 
 of the database. You can access the application at the following URL: 
 \url{https://ba751.brighton.domains/cd716/a01/}. The application is based on
-examples provided to the class. After the deadline for the assignment, I will
-be adding the \texttt{index.html} and \texttt{database.php} files to my GitHub 
-repository for review. 
+examples provided to the class. 
 
+Currently, the application allows you to do simple reads from the database.
+You can view all of the data for the customers table, the receipts table, 
+the receipt lines table, the products table, and the departments table.
+There are some specialized queries that you can run as well, including:
+\begin{itemize}
+    \item Showing the receipts for a single customer. (See figure \ref{fig:r9-01}.)
+    \item Showing the purchase history for a single customer. (See figure \ref{fig:r9-02}.)
+    \item Showing the details of a single receipt. (See figure \ref{fig:r9-03}.)
+    \item Updating the quantity of a product in a receipt line.
+\end{itemize}
 
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R9-01.png}
+    \caption{The receipts for a single customer.}
+    \label{fig:r9-01}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R9-02.png}
+    \caption{The purchase history for a single customer.}
+    \label{fig:r9-02}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{screenshots/R9-03.png}
+    \caption{The details of a single receipt.}
+    \label{fig:r9-03}
+\end{figure}
+
+\newpage 
 
 \section{TASK THREE: Explain Legal and Ethical Considerations} \label{sec:task-three}
 
 Our customers are trusting us with their personal information, and we have an 
 ethical responsibility to protect that information as well as we can. 
-This responsibility is codified in law (the UK GDPR and the Data Protection Act 
-2018
-\footnote{\url{https://www.legislation.gov.uk/ukpga/2018/12/pdfs/ukpga_20180012_en.pdf}}
-), and we need to make sure that we are in compliance.
+This responsibility is codified in law in the UK GDPR and chapter 12 of the Data Protection Act 
+2018\cite{uk-dpa}, and we need to make sure that we are in compliance.
+
 Some aspects that we need to consider include:
 \begin{itemize}
     \item Following the principle of least privilege to prevent unnecessary access to sensitive information from within our organization.
@@ -1283,108 +1346,39 @@ and to be able to correct that information if it is inaccurate.
 Given the current state of the database, this would/should be trivial to 
 implement.
 
-\section{References and Errata}
+\section{Conclusion}
 
-\subsection{On the Many Dialects of SQL}
+This concludes the technical report on the Southdowns Supermarket database
+design and implementation. We started wtih a solid foundation in the form of a 
+starter ERD and data dictionary, and we have made a number of improvements that 
+should help the organization to better understand its customers, their 
+purchasing habits, and the performance of its departments.
 
-\url{https://www.datacamp.com/blog/sql-server-postgresql-mysql-whats-the-difference-where-do-i-start}
+\section{References}
 
-\subsection{\LaTeX}
-\subsubsection{ERD Voodoo}
+\begin{thebibliography}{9}
+    \bibitem{mysql-manual}
+    MySQL 9.7 Reference Manual, Available at: \url{https://dev.mysql.com/doc/refman/9.7/en/} (Accessed: 14 December 2026).
+    \bibitem{latex-listings}
+    CTAN: Listings: Typeset source code listings using \LaTeX, Available at: \url{https://www.ctan.org/pkg/listings} (Accessed: 14 December 2026).
+    \bibitem{erd-tex-stackexchange}
+    StackExchange: Crows Foot ERD in a nice way, Available at: \url{https://tex.stackexchange.com/questions/366486/crows-foot-erm-in-nice-way/367337#367337} (Accessed: 14 December 2026).
+    \bibitem{uk-dpa}
+    Data Protection Act 2018: Chapter 12, Available at: \url{https://www.legislation.gov.uk/ukpga/2018/12/contents/enacted} (Accessed: 14 December 2026).
+\end{thebibliography}
 
-I found the following StackExchange post very helpful in getting me to the solution I wanted for my ERD:
+\section{Code Listings}
 
-Source: \url{https://tex.stackexchange.com/a/367337}
+\subsection{\texttt{index.html}}
+\lstset{language=HTML}
+\lstinputlisting{front-end/index.html}
 
-\begin{verbatim}
-Posted by CarLaTeX, modified by community. See post 'Timeline' for change history
-Retrieved 2026-12-05, License - CC BY-SA 3.0    
-\end{verbatim}
+\subsection{\texttt{databaseSQLi.php}}
+\lstset{language=PHP}
+\lstinputlisting{front-end/databaseSQLi.php}
 
-I have not made any modifications to the code.
+\subsection{Starter DDL}\label{sec:starter-ddl}
+\lstset{language=SQL}
+\lstinputlisting{SDS-StarterSQL-Student.txt}
 
-\subsubsection{SQL Code Listings}
-
-I wanted to have some nice formatting for my SQL code listings, 
-and I found a very helpful post on Overleaf.
-
-\url{https://www.overleaf.com/learn/latex/Code_listing}
-
-This led me down a rabbit hole to CTAN documentation for the \texttt{listings} package, which I found very helpful.
-
-\url{https://www.ctan.org/pkg/listings}
-
-\subsection{SQL}
-
-\subsubsection{Primary Keys} \label{sec:ref-sql-primary-keys}
-For more information about primary keys, see 
-\url{https://dev.mysql.com/doc/refman/9.7/en/alter-table.html#alter-table-index} 
-and \url{https://dev.mysql.com/doc/refman/9.7/en/primary-key-optimization.html}.
-
-
-\subsubsection{R1: Alter Table} \label{sec:ref-sql-alter-table}
-\url{https://dev.mysql.com/doc/refman/9.7/en/alter-table.html}
-
-\subsubsection{R1: Foreign Keys} \label{sec:ref-sql-foreign-keys}
-\url{https://dev.mysql.com/doc/refman/9.7/en/create-table-foreign-keys.html}
-
-\subsubsection{R4: Table Joins} \label{sec:ref-sql-joins}
-
-I have to admit that this one did my brain in a bit.
-I knew what I wanted, but it was a bit of a struggle to wrap my head around it.
-The following StackOverflow post was very helpful in getting me to the solution I wanted:
-
-\url{https://stackoverflow.com/questions/12077145/inner-joining-to-a-select-statement-where-the-inner-select-statements-where-clause-is-not-working}
-
-More than anything else, it was the syntax around creating an alias for the \texttt{SELECT} statement 
-in the \texttt{INNER JOIN} that did the trick for me.
-
-\subsubsection{R5: Left Join} \label{sec:ref-sql-left-join}
-
-\url{https://www.geeksforgeeks.org/sql/sql-outer-join/}
-
-\subsubsection{R5: Coalesce} \label{sec:ref-sql-coalesce}
-
-\url{https://www.w3schools.com/sql/sql_isnull.asp}
-
-\subsubsection{R5: Rank} \label{sec:ref-sql-rank}
-
-\url{https://www.datacamp.com/tutorial/sql-rank}
-
-\subsubsection{R7: Stored Procedures} \label{sec:ref-sql-stored-procedures}
-The syntax for creating stored procedures varies from database to database.
-I found the following W3Schools page to be very helpful for the MySQL-specific syntax I needed for this assessment:
-
-\url{https://www.w3schools.com/mysql/mysql_stored_procedures.asp}
-
-\subsubsection{R8: Triggers} \label{sec:ref-sql-triggers}
-
-\url{https://dev.mysql.com/doc/refman/9.7/en/create-trigger.html}
-
-\section{Assessment Description}
-
-TASK ONE: improved database design - final Entity Relationship Diagram (ERD)
-and Data Dictionary (starter ERD and data dictionary supplied Appendix 2).
-
-TASK TWO: demonstrate that database can meet organisational requirements
-(Appendix 1).
-
-TASK THREE: explain the legal and ethical considerations for holding and
-processing customer data, with recommendations and practical reference to the
-Case Study. 
-
-\subsection{Appendices}
-
-Appendix 1: Database Requirements
-
-The database design and data supplied should be extended to implement and fully test these
-requirements. All of this functionality should be completed using SQL.
-Some of these requirements, particularly the later ones, are ambiguous. You may make and explain
-your reasonable assumptions based on the information supplied. You may add data for testing and
-development purposes.
-
-You should consider which data to include, and how to order, present and label the results. Use
-screenshots to evidence running and testing of queries. Ensure that SQL is legible.
-Partial attempts, with an explanation and evidence of what does and doesn't work, will be given credit.
-Show your thinking, and the development and testing of the functionality.
 \end{document}

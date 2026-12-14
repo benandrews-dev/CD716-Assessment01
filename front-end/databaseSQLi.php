@@ -63,26 +63,19 @@ if (isset($_POST['submit'])) {
             WHERE r.receiptID = $receiptID ;";
         runSQL($sql);
     } else if ($_POST['qry']=='update item quantity'){
-        echo "Not implemented yet";
-        echo "<br/>";
+        $receiptID = $_POST['receiptID2'];
+        $productID = $_POST['productID'];
+        $newQty = $_POST['newQty'];
+        $sql="UPDATE tRecLine rl 
+            SET rl.qty = $newQty
+            WHERE rl.receiptID = $receiptID
+            AND rl.productID = $productID;";
+        runSQL($sql);
     } else {
         echo "No query selected";
     }
 
     if (0) {
-        $receiptID = $_POST['receiptID2'];
-        $productName = $_POST['productName'];
-        $newQty = $_POST['newQty'];
-        $sql="UPDATE tRecLine rl 
-            SET rl.qty = $newQty
-            WHERE rl.receiptID = $receiptID
-            AND rl.productID IN (
-                SELECT p.productID FROM tProduct p 
-                WHERE p.pName = '$productName'
-            );";
-        echo "<br/>SQL Text: $sql";
-        echo "<br/>";
-        runSQL($sql);
     }
 }        
 
@@ -109,42 +102,53 @@ function runSQL($txt){
     if ($result = $mysqli->query($txt)) {
         printf("SQL Text: $txt");
         echo "<br/>";
-        $noFields= $result->field_count;
-        $noRows= $result->num_rows;
-        printf("Result set has %d field(s).\n", $noFields);
-        echo "<br/>";
-        printf("Result set has %d row(s).\n",$noRows);
-        echo "<br/>";
+        // Check the type of $result to determine if it's a boolean or a result set
+        if (is_bool($result)) {
+            if ($result === TRUE) {
+                printf("Query OK, %d row(s) affected\n", $mysqli->affected_rows);
+                echo "<br/>";
+            } else {
+                printf("Query failed: %s\n", $mysqli->error);
+                echo "<br/>";
+            }
+        } else {
+            $noFields= $result->field_count;
+            $noRows= $result->num_rows;
+            printf("Result set has %d field(s).\n", $noFields);
+            echo "<br/>";
+            printf("Result set has %d row(s).\n",$noRows);
+            echo "<br/>";
+            
+            /* Get field titles for all columns */
+            $finfo = $result->fetch_fields();
+            //start the table
         
-        /* Get field titles for all columns */
-        $finfo = $result->fetch_fields();
-        //start the table
-      
-        echo "<table>";
-        echo "<tr>";
-        foreach ($finfo as $val) {
-            echo "<th>";
-            printf("%s \n", $val->name);
-            echo "</th>";
-        }
-        echo "</tr>";
-
-        //now get each field from the row            
-        while ($row = $result->fetch_array())  {
-            echo "<tr>"; 
-            //now get each fields out of that row
-            //notice - noFields was set earlier
-            for($i = 0; $i < $noFields; $i++){
-                echo "<td>";
-                echo $row[$i];
-                echo "</td>";
+            echo "<table>";
+            echo "<tr>";
+            foreach ($finfo as $val) {
+                echo "<th>";
+                printf("%s \n", $val->name);
+                echo "</th>";
             }
             echo "</tr>";
-        }    
 
-         echo "</table>";
-        // free result set
-       $result->free();
+            //now get each field from the row            
+            while ($row = $result->fetch_array())  {
+                echo "<tr>"; 
+                //now get each fields out of that row
+                //notice - noFields was set earlier
+                for($i = 0; $i < $noFields; $i++){
+                    echo "<td>";
+                    echo $row[$i];
+                    echo "</td>";
+                }
+                echo "</tr>";
+            }    
+
+            echo "</table>";
+            // free result set
+            $result->free();
+        }
     }
 
     //close connection
